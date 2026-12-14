@@ -106,23 +106,23 @@ async fn main() -> Result<(), anyhow::Error> {
     };
 
     let Sequential {
-        min_eager_rows,
-        max_batch_checkpoints,
-        processor_channel_size,
         write_concurrency,
-        collect_interval_ms,
         watermark_interval_ms,
         watermark_interval_jitter_ms,
+        min_batch_rows,
+        max_batch_delay_ms,
+        max_batch_checkpoints,
+        processor_channel_size,
     } = sequential;
 
     let sequential = SequentialConfig {
         committer: CommitterConfig {
             write_concurrency,
-            collect_interval_ms,
             watermark_interval_ms,
             watermark_interval_jitter_ms,
+            min_batch_rows,
+            max_batch_delay_ms,
         },
-        min_eager_rows,
         max_batch_checkpoints,
         processor_channel_size,
         ..Default::default()

@@ -132,23 +132,6 @@ pub struct IndexerConfig {
 
 #[derive(Parser)]
 pub struct Sequential {
-    #[arg(id = "min_eager_rows", long = "min_eager_rows", env = "MIN_EAGER_ROWS")]
-    pub min_eager_rows: Option<usize>,
-
-    #[arg(
-        id = "max_batch_checkpoints",
-        long = "max_batch_checkpoints",
-        env = "MAX_BATCH_CHECKPOINTS"
-    )]
-    pub max_batch_checkpoints: Option<usize>,
-
-    #[arg(
-        id = "processor_channel_size",
-        long = "processor_channel_size",
-        env = "PROCESSOR_CHANNEL_SIZE"
-    )]
-    pub processor_channel_size: Option<usize>,
-
     #[arg(
         id = "write_concurrency",
         long = "write_concurrency",
@@ -156,14 +139,6 @@ pub struct Sequential {
         default_value_t = 5
     )]
     pub write_concurrency: usize,
-
-    #[arg(
-        id = "collect_interval_ms",
-        long = "collect_interval_ms",
-        env = "COLLECT_INTERVAL_MS",
-        default_value_t = 500
-    )]
-    pub collect_interval_ms: u64,
 
     #[arg(
         id = "watermark_interval_ms",
@@ -180,6 +155,36 @@ pub struct Sequential {
         default_value_t = 0
     )]
     pub watermark_interval_jitter_ms: u64,
+
+    #[arg(
+        id = "min_batch_rows",
+        long = "min_batch_rows",
+        env = "MIN_BATCH_ROWS",
+        default_value_t = 0
+    )]
+    pub min_batch_rows: usize,
+
+    #[arg(
+        id = "max_batch_delay_ms",
+        long = "max_batch_delay_ms",
+        env = "MAX_BATCH_DELAY_MS",
+        default_value_t = 500
+    )]
+    pub max_batch_delay_ms: u64,
+
+    #[arg(
+        id = "max_batch_checkpoints",
+        long = "max_batch_checkpoints",
+        env = "MAX_BATCH_CHECKPOINTS"
+    )]
+    pub max_batch_checkpoints: Option<usize>,
+
+    #[arg(
+        id = "processor_channel_size",
+        long = "processor_channel_size",
+        env = "PROCESSOR_CHANNEL_SIZE"
+    )]
+    pub processor_channel_size: Option<usize>,
 }
 
 #[derive(Parser)]
@@ -251,7 +256,7 @@ pub struct IngestionClient {
         id = "ingestion_source",
         long = "ingestion_source",
         env = "INGESTION_SOURCE",
-        default_value="store",
+        default_value = "store"
     )]
     pub ingestion_source: IngestionSource,
 

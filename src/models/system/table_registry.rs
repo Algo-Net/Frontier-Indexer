@@ -20,6 +20,7 @@ pub struct StoredTableRecord {
     pub package_id: String,
     pub module_name: String,
     pub struct_name: String,
+    pub field_name: String,
     pub key_type: String,
     pub value_type: String,
     pub checkpoint_updated: i64,
@@ -30,6 +31,12 @@ pub struct TableRegistry {
 }
 
 impl TableRegistry {
+    pub fn empty() -> Self {
+        Self {
+            cache: RwLock::new(HashMap::new()),
+        }
+    }
+
     pub async fn load_from_db(conn: &mut Connection<'_>) -> anyhow::Result<Self> {
         use crate::schema::system_table_registry::dsl::*;
 
@@ -49,7 +56,7 @@ impl TableRegistry {
         })
     }
 
-    pub async fn add_table(
+    pub async fn upsert_table_in_tx(
         &self,
         conn: &mut Connection<'_>,
         record: &StoredTableRecord,
@@ -60,28 +67,29 @@ impl TableRegistry {
             .values(record)
             .on_conflict(table_id)
             .do_update()
-            .set(checkpoint_updated.eq(excluded(checkpoint_updated)))
-            .filter(checkpoint_updated.lt(excluded(checkpoint_updated)))
+            .set((
+                parent_id.eq(excluded(parent_id)),
+                field_name.eq(excluded(field_name)),
+                checkpoint_updated.eq(excluded(checkpoint_updated)),
+            ))
+            .filter(checkpoint_updated.le(excluded(checkpoint_updated)))
             .execute(conn)
             .await?;
 
-        let updated = Arc::new(record.clone());
+        Ok(())
+    }
 
-        if let Some(current) = self.get_record(&updated.table_id) {
+    pub fn cache_table(&self, record: &StoredTableRecord) {
+        let updated = Arc::new(record.clone());
+        let mut cache = self.cache.write().unwrap();
+
+        if let Some(current) = cache.get(&updated.table_id) {
             if updated.checkpoint_updated >= current.checkpoint_updated {
-                self.cache
-                    .write()
-                    .unwrap()
-                    .insert(updated.table_id.clone(), updated);
+                cache.insert(updated.table_id.clone(), updated);
             }
         } else {
-            self.cache
-                .write()
-                .unwrap()
-                .insert(updated.table_id.clone(), updated);
-        };
-
-        Ok(())
+            cache.insert(updated.table_id.clone(), updated);
+        }
     }
 
     pub fn get_record(&self, entry_owner_id: &str) -> Option<Arc<StoredTableRecord>> {

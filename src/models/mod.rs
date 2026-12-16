@@ -33,13 +33,3 @@ impl MoveTypeName {
         Ok((package_id, module_name, struct_name))
     }
 }
-
-pub trait Freezable {
-    fn id(&self) -> String;
-
-    fn package_id(&self) -> anyhow::Result<String>;
-
-    fn module_name(&self) -> anyhow::Result<String>;
-
-    fn struct_name(&self) -> anyhow::Result<String>;
-}

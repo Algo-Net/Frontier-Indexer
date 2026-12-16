@@ -1,0 +1,25 @@
+pub mod event_fuel_item_deposited;
+pub mod event_inventory_installed;
+pub mod event_inventory_migrated;
+pub mod event_inventory_uninstalled;
+pub mod event_item_burned;
+pub mod event_item_deposited;
+pub mod event_item_minted;
+pub mod event_item_withdrawn;
+pub mod event_items_deposited;
+pub mod event_items_destroyed;
+pub mod event_items_withdrawn;
+pub mod inventories;
+
+pub use event_fuel_item_deposited::*;
+pub use event_inventory_installed::*;
+pub use event_inventory_migrated::*;
+pub use event_inventory_uninstalled::*;
+pub use event_item_burned::*;
+pub use event_item_deposited::*;
+pub use event_item_minted::*;
+pub use event_item_withdrawn::*;
+pub use event_items_deposited::*;
+pub use event_items_destroyed::*;
+pub use event_items_withdrawn::*;
+pub use inventories::*;

@@ -1,0 +1,1 @@
+DROP TABLE IF EXISTS events_layout_module_section_migrated;

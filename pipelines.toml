@@ -1,96 +1,106 @@
-# Pipeline configuration for frontier-indexer.
-# Set a pipeline to false to exclude it from indexing.
-# When the PIPELINES environment variable is set it takes precedence over this file.
 [pipelines]
 
-# System
-address_aliases = false # Address Aliases are opt-in as it can be a large dataset.
+address_aliases = false
 transaction_digests = true
 
-# Access
-owner_cap_created = true
-owner_caps = true
-owner_cap_transferred = true
+entities = true
+entity_created = true
+entity_deleted = true
+entity_actions = false
+entity_dockings = true
+entity_docked = true
+entity_undocked = true
+entity_policies = false
 
-# Assemblies
-assembly_created = true
-assemblies = true
+entity_metadata = true
+metadata_changed = true
 
-# Extensions
-extension_frozen = true
+access_caps = true
+access_cap_created = true
+access_cap_destroyed = true
+access_open_changed = true
+access_manifest_attached = true
+access_manifest_detached = true
+access_status_changed = true
+access_rule_changed = true
 
-# Gates
-gate_config = true
-gate_created = true
-gate_extension_authorized = true
-gate_extension_revoked = true
-gates = true
-gate_jumped = true
-gate_linked = true
-gate_unlinked = true
-gate_permits = true
-gate_permit_issued = true
+manifests = true
+manifest_caps = true
+manifest_created = true
+manifest_renamed = true
+manifest_characters_added = true
+manifest_characters_removed = true
+manifest_deleted = true
 
-# Network Nodes
-network_node_created = true
-network_nodes = true
-
-# Storage Units
-storage_unit_created = true
-storage_unit_extension_authorized = true
-storage_unit_extension_revoked = true
-storage_units = true
-
-# Turrets
-turret_created = true
-turret_extension_authorized = true
-turret_extension_revoked = true
-turrets = true
-
-# Characters
+character_identities = true
 character_created = true
-characters = true
+character_updated = true
 
-# Killmails
-killmails = true
+creation_layouts = true
+layout_section_added = true
+layout_section_removed = true
+layout_uninstalled = true
+layout_module_added = true
+layout_module_removed = true
+layout_module_section_migrated = true
 
-# Energy
-energy_config = true
-energy_production_started = true
-energy_production_stopped = true
-energy_released = true
-energy_reserved = true
+variants = true
+variant_registered = true
 
-# Fuel
-fuel_burning_started = true
-fuel_burning_stopped = true
-fuel_burning_updated = true
-fuel_config = true
-fuel_deleted = true
-fuel_deposited = true
-fuel_efficiency_removed = true
-fuel_efficiency_set = true
+fuel_bays = true
+fuel_bay_installed = true
+fuel_bay_uninstalled = true
+fuel_bay_attached = true
+fuel_bay_detached = true
+fuel_bay_toggled = true
+fuel_item_deposited = true
+fuel_load_destroyed = true
 fuel_withdrawn = true
+fuel_siphoned = true
+fuel_added = true
 
-# Inventories
+generators = true
+generator_installed = true
+generator_uninstalled = true
+generator_connected = true
+generator_disconnected = true
+generator_toggled = true
+generator_output_changed = true
+generator_fuel_type_changed = true
+
+power_grids = true
+power_grid_installed = true
+power_grid_uninstalled = true
+power_toggled = true
+power_draw_changed = true
+
+generic_modules = true
+module_connected = true
+module_disconnected = true
+module_priority_changed = true
+module_power_spec_changed = true
+module_desired_state_changed = true
+
 inventories = true
+inventory_installed = true
+inventory_uninstalled = true
+inventory_migrated = true
+
+item_minted = true
 item_burned = true
 item_deposited = true
-item_deposited_v2 = true
-item_destroyed = true
-items = true
-item_minted = true
 item_withdrawn = true
-item_withdrawn_v2 = true
+items_deposited = true
+items_withdrawn = true
+items_destroyed = true
 
-# Locations
-location_revealed = true
+killmails = true
 
-# Status
-status_changed = true
+# EVE Token
+eve_treasury = false
+eve_currency = false
+eve_coins = false
+eve_coin_flows = false
 
-# Rifts
-rifts = true
-rift_location_broadcasted = true
-rift_mining_started = true
-rift_spawned = true
+# FC Internals
+admin_acl = false

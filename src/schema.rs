@@ -404,6 +404,30 @@ diesel::table! {
 }
 
 diesel::table! {
+    events_entity_docked (event_id, occurred_at) {
+        #[max_length = 100]
+        event_id -> Varchar,
+        occurred_at -> Timestamptz,
+        #[max_length = 66]
+        target_id -> Varchar,
+        #[max_length = 66]
+        chaser_id -> Varchar,
+    }
+}
+
+diesel::table! {
+    events_entity_undocked (event_id, occurred_at) {
+        #[max_length = 100]
+        event_id -> Varchar,
+        occurred_at -> Timestamptz,
+        #[max_length = 66]
+        target_id -> Varchar,
+        #[max_length = 66]
+        chaser_id -> Varchar,
+    }
+}
+
+diesel::table! {
     events_fuel_added (event_id, occurred_at) {
         #[max_length = 100]
         event_id -> Varchar,
@@ -1375,6 +1399,8 @@ diesel::allow_tables_to_appear_in_same_query!(
     events_character_updated,
     events_entity_created,
     events_entity_deleted,
+    events_entity_docked,
+    events_entity_undocked,
     events_fuel_added,
     events_fuel_bay_attached,
     events_fuel_bay_detached,

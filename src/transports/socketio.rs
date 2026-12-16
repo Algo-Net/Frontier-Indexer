@@ -469,6 +469,34 @@ impl Routing<StoredEntityDeleted> for SocketIoTransport {
 }
 
 #[async_trait]
+impl Routing<StoredEntityDocked> for SocketIoTransport {
+    async fn send(&self, pipeline: &'static str, item: &StoredEntityDocked) -> anyhow::Result<()> {
+        let _ = self
+            .send(item.target_id.clone(), pipeline.to_string(), item)
+            .await;
+
+        self.send(item.chaser_id.clone(), pipeline.to_string(), item)
+            .await
+    }
+}
+
+#[async_trait]
+impl Routing<StoredEntityUndocked> for SocketIoTransport {
+    async fn send(
+        &self,
+        pipeline: &'static str,
+        item: &StoredEntityUndocked,
+    ) -> anyhow::Result<()> {
+        let _ = self
+            .send(item.target_id.clone(), pipeline.to_string(), item)
+            .await;
+
+        self.send(item.chaser_id.clone(), pipeline.to_string(), item)
+            .await
+    }
+}
+
+#[async_trait]
 impl Routing<StoredAccessCapCreated> for SocketIoTransport {
     async fn send(&self, pipeline: &'static str, item: &StoredAccessCapCreated) -> anyhow::Result<()> {
         let room = item.cap_id.clone();

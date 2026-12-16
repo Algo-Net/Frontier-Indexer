@@ -60,6 +60,8 @@ mod private {
             + super::Routing<StoredEveCoinFlow>
             + super::Routing<StoredEntityCreated>
             + super::Routing<StoredEntityDeleted>
+            + super::Routing<StoredEntityDocked>
+            + super::Routing<StoredEntityUndocked>
             + super::Routing<StoredAccessCapCreated>
             + super::Routing<StoredAccessCapDestroyed>
             + super::Routing<StoredAccessOpenChanged>

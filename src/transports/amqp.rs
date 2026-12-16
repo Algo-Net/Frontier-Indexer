@@ -508,6 +508,32 @@ impl Routing<StoredEntityDeleted> for AmqpTransport {
 }
 
 #[async_trait]
+impl Routing<StoredEntityDocked> for AmqpTransport {
+    async fn send(&self, _pipeline: &'static str, item: &StoredEntityDocked) -> anyhow::Result<()> {
+        let target_routing = format!("entity.{}.docked", item.target_id);
+        let _ = self.send(target_routing, item).await;
+
+        let chaser_routing = format!("entity.{}.docked", item.chaser_id);
+        self.send(chaser_routing, item).await
+    }
+}
+
+#[async_trait]
+impl Routing<StoredEntityUndocked> for AmqpTransport {
+    async fn send(
+        &self,
+        _pipeline: &'static str,
+        item: &StoredEntityUndocked,
+    ) -> anyhow::Result<()> {
+        let target_routing = format!("entity.{}.undocked", item.target_id);
+        let _ = self.send(target_routing, item).await;
+
+        let chaser_routing = format!("entity.{}.undocked", item.chaser_id);
+        self.send(chaser_routing, item).await
+    }
+}
+
+#[async_trait]
 impl Routing<StoredAccessCapCreated> for AmqpTransport {
     async fn send(&self, _pipeline: &'static str, item: &StoredAccessCapCreated) -> anyhow::Result<()> {
         let routing = format!("access_cap.{}.created", item.cap_id);

@@ -1,1 +1,0 @@
-DROP TABLE IF EXISTS events_storage_unit_extension_authorized;

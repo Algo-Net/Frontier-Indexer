@@ -37,7 +37,7 @@ services:
       - 9184:9184
     environment:
       SUI_NETWORK: testnet
-      FIRST_CHECKPOINT: 308265845
+      FIRST_CHECKPOINT: 417847466
 
       DB_USER: postgres
       DB_PASSWORD: postgres
@@ -105,4 +105,5 @@ Once in place you can restart the prometheus container and it should start recor
 ## Next Steps
 
 - **Configuration**: To customize how the indexer behaves, see the [Container Configuration](configuration.md) guide.
+- **Data Retention**: To configure TimescaleDB retention policies for event hypertables, see the [Data Retention](data-retention.md) guide.
 - **Developer Docs**: If you want to extend the indexer with your own smart contract handlers, visit the [Developer Documentation](../developers/).

@@ -15,38 +15,35 @@ To set up a retention policy, you must use the `add_retention_policy` function p
 If you want to keep event data for 30 days and automatically drop anything older, run the following SQL command for each hypertable:
 
 ```sql
-SELECT add_retention_policy('events_fuel_burning_updated', INTERVAL '30 days');
+SELECT add_retention_policy('events_item_deposited', INTERVAL '30 days');
 ```
 
 ### Common Hypertables to Manage
 
-All event tables in the `indexer` schema as well as the `killmails` table are hypertables partitioned by `occurred_at`. You should consider applying retention policies to the ones that grow the fastest and that you don't really need old historical data from, such as:
+All `events_*` tables in the `indexer` schema, as well as `killmails` and `eve_coin_flows`, are hypertables partitioned by `occurred_at`. You should consider applying retention policies to the highest-volume tables whose old historical records you do not need to keep online, such as:
 
-- `events_energy_production_started`
-- `events_energy_production_stopped`
-- `events_energy_released`
-- `events_energy_reserved`
-- `events_fuel_burning_started`
-- `events_fuel_burning_stopped`
-- `events_fuel_burning_updated`
-- `events_fuel_deleted`
-- `events_item_burned`
-- `events_item_deposited`
-- `events_item_destroyed`
-- `events_item_minted`
-- `events_item_withdrawn`
-- `events_rift_location_broadcasted`
-- `events_rift_mining_started`
-- `events_rift_spawned`
-- `killmails`
+- **Entity & Docking Events**: `events_entity_docked`, `events_entity_undocked`, `events_metadata_changed`
+- **Inventory & Item Events**: `events_item_minted`, `events_item_burned`, `events_item_deposited`, `events_items_deposited`, `events_item_withdrawn`, `events_items_withdrawn`, `events_items_destroyed`, `events_inventory_migrated`
+- **Power, Fuel & Module Events**: `events_fuel_added`, `events_fuel_withdrawn`, `events_fuel_siphoned`, `events_fuel_item_deposited`, `events_fuel_load_destroyed`, `events_fuel_bay_toggled`, `events_generator_toggled`, `events_generator_output_changed`, `events_power_toggled`, `events_power_draw_changed`, `events_module_desired_state_changed`
+- **Access & Manifest Events**: `events_access_rule_changed`, `events_access_open_changed`, `events_access_status_changed`, `events_manifest_characters_added`, `events_manifest_characters_removed`
+- **Killmails & Currency Flows**: `killmails`, `eve_coin_flows`
+
+To list every hypertable currently present in your `indexer` schema:
+
+```sql
+SELECT hypertable_name
+FROM timescaledb_information.hypertables
+WHERE hypertable_schema = 'indexer'
+ORDER BY hypertable_name;
+```
 
 ### Checking Current Policies
 
 You can view all active retention policies in your database by querying the `timescaledb_information.jobs` view:
 
 ```sql
-SELECT hypertable_name, config 
-FROM timescaledb_information.jobs 
+SELECT hypertable_name, config
+FROM timescaledb_information.jobs
 WHERE proc_name = 'policy_retention';
 ```
 

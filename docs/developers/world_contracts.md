@@ -1,72 +1,79 @@
 # World Contracts Integration
 
-The indexer tracks data from specific "World" smart contracts deployed on Sui.
+The indexer tracks on-chain objects, dynamic fields, tables, coins, and events from the modular v1 EVE Frontier world contract packages deployed on Sui.
 
 ## Package Management
-The indexer maintains lists of known package addresses for different environments (`mainnet`, `testnet`). Because a smart contract can be upgraded and redeployed at a new address, each environment may have multiple package IDs for the same contract.
-- **Hardcoded Addresses**: Found in `src/lib.rs` in the `TESTNET_WORLD_PACKAGES` and `MAINNET_WORLD_PACKAGES` constants. New package versions are added here as they are deployed.
-- **Sandbox Overrides**: In sandbox mode, the hardcoded addresses are replaced at startup by whatever is passed via `SANDBOX_WORLD_PACKAGES`. See [Container Configuration](../users/configuration.md) for details.
+
+The v1 world contracts are split across 10 packages: **Core**, **Character**, **Metadata**, **Creation**, **Variant**, **Power**, **Inventory**, **Module**, **Killmail**, and **Currency**. Because Move packages can be upgraded to new on-chain addresses while older objects and events retain their defining package address, the indexer tracks every deployed version of each package simultaneously.
+
+- **Hardcoded Addresses**: Maintained in `src/lib.rs` under `TESTNET_WORLD_PACKAGES` and `MAINNET_WORLD_PACKAGES`. Whenever a world package is upgraded on-chain, its new published address must be added alongside prior versions so both existing and newly introduced types/events are matched.
+- **Sandbox Overrides**: When `SANDBOX_ENABLED=true`, hardcoded addresses are replaced at startup by `SANDBOX_APP_PACKAGES` and `SANDBOX_WORLD_PACKAGES`. See [Container Configuration](../users/configuration.md#sandbox-mode) for details.
 
 ## Filtering Logic
-The `AppContext` struct (`src/lib.rs`) is passed to every handler and provides the filtering helpers they all use:
+
+`AppContext` (`src/lib.rs`) is cloned into every handler and provides the type- and transaction-filtering helpers used across all pipelines:
 
 | Method | What it checks |
-|---|---|
-| `is_indexed_tx(tx, objects)` | Whether a transaction touches any known package — via input objects, changed objects, events, or function calls. Used to skip irrelevant transactions quickly. |
-| `is_world_object(obj, module, struct)` | Whether an object's type matches a given module/struct name from a known world package address. |
-| `is_world_event(event, module, name)` | Whether an event's type matches a given module/event name from a known world package address. |
-| `is_world_struct(tag, module, struct)` | Whether a raw `TypeTag` matches a given module/struct from a known world package. Used when inspecting type parameters of dynamic field objects. |
+| --- | --- |
+| `is_indexed_tx(tx, objects)` | Whether a transaction touches any indexed package via input objects, output objects (including `Coin<T>` and `Currency<T>`), registered `TableRegistry` objects, emitted events, or Move calls (including tracked `SUI_MODULES`). |
+| `is_world_object(obj, module, struct)` | Whether an object's Move type matches `module::struct` from a known world package. |
+| `is_world_event(event, module, name)` | Whether an emitted event matches `module::name` from a known world package. |
+| `is_world_struct(tag, module, struct)` | Whether a `TypeTag` matches `module::struct` from a known world package. |
+| `is_world_dynamic_field(obj, key_mod, key_struct, val_mod, val_struct)` | Whether an object is `0x2::dynamic_field::Field<K, V>` where both `K` and `V` are matching world structs. |
+| `is_world_entity_df_key(obj, key_struct)` | Whether an object is a dynamic field whose key is `core::entity::<key_struct>` (used for entity-attached dynamic fields such as `ActionsKey`, `DockedEntitiesKey`, `PolicyKey`, `CharacterIdentityKey`, and `MetadataKey`). |
+| `is_world_component(obj, module, struct)` | Whether an object is a dynamic field of type `Field<entity::ComponentKey, component::Component<module::struct>>` (used for entity components such as `Inventory`, `PowerGrid`, `FuelBay`, `Generator`, `GenericModule`, and `Layout`). |
+| `is_world_coin(obj, module, struct)` | Whether an object is `0x2::coin::Coin<T>` where `T` is a matching world struct (e.g. `Coin<EVE>`). |
+| `is_world_coin_currency(obj, module, struct)` | Whether an object is `0x2::coin_registry::Currency<T>` where `T` is a matching world struct. |
 
-*(Note: Equivalent `is_sui_object`, `is_sui_event`, and `is_sui_struct` helpers are also available on `AppContext` for inspecting standard Sui package objects and events.)*
+Equivalent `is_sui_object`, `is_sui_event`, and `is_sui_struct` helpers are also available on `AppContext` for standard Sui framework types (`0x2`).
 
 ## Handlers
-Handlers are registered in `src/main.rs` and organised under `src/handlers/world/` into sub-modules that mirror the world contract structure:
+
+Handlers are registered in `src/main.rs` (86 pipelines total: 2 system pipelines and 84 world pipelines) and organized under `src/handlers/world/` to mirror the world contract packages:
 
 ```
-src/handlers/world/
-├── access/          # OwnerCap creation and transfer
-├── assemblies/
-│   ├── assemblies/  # Assembly objects
-│   ├── extensions/  # Extension freeze events
-│   ├── gates/       # Gate objects, config, links, jumps, permits
-│   ├── network_nodes/
-│   ├── storage_units/
-│   └── turrets/
-├── characters/
-├── killmails/
-├── primitives/
-│   ├── energy/      # EnergyConfig tables, production events
-│   ├── fuel/        # FuelConfig tables, burning events
-│   ├── inventories/ # Inventory dynamic fields, item events
-│   ├── locations/
-│   └── status/
-└── rifts/           # Rift objects, spawn/mine/location broadcast events
+src/handlers/
+├── app/                 # Custom application handlers
+├── system/              # address_aliases, transaction_digests
+└── world/
+    ├── character/       # CharacterIdentity dynamic field + character events
+    ├── core/            # Entity, actions, dockings, policies, access caps, manifests, admin ACL,
+    │                    # and core events (including entity_docked / entity_undocked)
+    ├── creation/        # CreationLayout component + layout section/module events
+    ├── currency/        # EVE TreasuryCap, Currency, Coin<EVE>, and coin flow ledger
+    ├── generic_module/  # GenericModule component + module events
+    ├── inventory/       # Inventory component + balances LinkedTable + inventory/item events
+    ├── killmail/        # Killmail objects
+    ├── metadata/        # EntityMetadata dynamic field + MetadataChanged events
+    ├── power/           # PowerGrid, FuelBay, Generator components + power/fuel/generator events
+    └── variant/         # Variant objects + properties + VariantRegistered events
 ```
 
 Each handler implements two traits from `sui-indexer-alt-framework`:
-- **`Processor`** — the `process` method runs per checkpoint, filters relevant data, and returns a list of typed values.
-- **`Handler`** — the `commit` method receives a batch of those values and writes them to the database.
+- **`Processor`** — `process` filters each checkpoint and converts matching objects or events into typed values.
+- **`Handler`** — `batch` aggregates values across checkpoints, `commit` writes them to PostgreSQL, and `post_commit` dispatches committed batches to configured transports via `Emitter`.
 
-Handlers fall into two broad categories based on what they watch:
+### Object & Component Handlers
 
-### Object Handlers
-Watch for changes to specific Move objects (created, mutated, or deleted) by checking the object's type with `is_world_object`. Examples: `AssemblyHandler`, `GateHandler`, `InventoryHandler`.
+Watch `tx.effects.object_changes()` for `IDOperation::Created`, `IDOperation::None` (mutations), and `IDOperation::Deleted`, retrieving object snapshots from `checkpoint.object_set` by `ObjectKey(object_id, version)`. Batches deduplicate multiple mutations to the same object within a checkpoint by comparing `(checkpoint_updated, object_version)` via `is_newer`. Examples: `EntityHandler`, `EntityDockingHandler`, `InventoryHandler`, `PowerGridHandler`, `ManifestHandler`.
 
 ### Event Handlers
-Watch for named events emitted by transactions using `is_world_event`. These are used for state transitions that don't persist in an object (e.g. a gate jump, an item deposit). Examples: `GateJumpedHandler`, `ItemDepositedHandler`, `EnergyProductionStartedHandler`.
 
-Some handlers do both — they watch for an object change **and** register metadata about it (e.g. `FuelConfigHandler` indexes the config object and also registers its internal `Table` with the `TableRegistry` so its entries can be tracked).
+Watch `tx.events` using `is_world_event`, attach transaction metadata via `EventMeta::from_checkpoint_tx`, and insert rows into TimescaleDB hypertables with `ON CONFLICT DO NOTHING`. Examples: `EntityCreatedHandler`, `EntityDockedHandler`, `EntityUndockedHandler`, `ItemDepositedHandler`, `FuelAddedHandler`.
+
+Some handlers index both a parent object/component and its internal `Table` or `LinkedTable` entries by registering table IDs in `TableRegistry` (for example, `ManifestHandler`, `InventoryHandler`, `AdminAclHandler`, `CreationLayoutHandler`, and `PowerGridHandler`).
 
 ## Parsing Move Data
 
-The way raw BCS bytes are decoded depends on what kind of Move value the object represents. The codebase uses five distinct patterns:
+The codebase uses six patterns for decoding BCS-encoded Move data:
 
 | Pattern | When to use |
-|---|---|
-| Plain Move object | Regular named objects (`Assembly`, `Gate`, `Character`, etc.) |
-| Event | State transitions only visible as emitted events |
-| Dynamic field | Objects stored as dynamic fields on a parent (e.g. `Inventory` attached to an assembly) |
-| Table + TableRegistry | `Table<K, V>` entries — each entry is a separate on-chain object; the registry connects them to their parent |
-| Inline `VecMap` | `VecMap<K, V>` stored inside a parent object's BCS bytes (no separate objects) |
+| --- | --- |
+| Plain Move object | Regular named objects (`Entity`, `AccessCap`, `Manifest`, `Variant`, `Killmail`, `TreasuryCap`) |
+| Event | Emitted state-transition events (`EntityDocked`, `EntityUndocked`, `ItemDeposited`, etc.) |
+| Dynamic field & `Component<T>` | Entity-attached dynamic fields (`DockedEntitiesKey`, `MetadataKey`) and `Component<T>` attachments (`Inventory`, `PowerGrid`, `FuelBay`, `Generator`, `GenericModule`, `Layout`) |
+| `Table` / `LinkedTable` + `TableRegistry` | Separate dynamic-field entries owned by a `Table` or `LinkedTable` object |
+| Inline `VecMap` / `VecSet` | Collections serialized inline inside a parent object's BCS bytes (`Variant.values`, `Entity.component_ids`) |
+| Coins & Currency | `0x2::coin::Coin<T>` and `0x2::coin_registry::Currency<T>` objects (`EVE` currency tracking) |
 
-For code examples of each pattern, see [Parsing Move Objects](./parsing-move-objects.md).
+For concrete examples from the codebase, see [Parsing Move Objects](./parsing-move-objects.md).

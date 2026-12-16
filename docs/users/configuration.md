@@ -31,7 +31,7 @@ Control which network and data the indexer targets.
 | `PACKAGES`         | Comma-separated list of data groups to index. `world` indexes the EVE Frontier world contracts. `app` is reserved for custom application data. | `app,world`                                               |
 | `FIRST_CHECKPOINT` | Start indexing from this checkpoint sequence number. Useful when backfilling data so the indexer doesn't start from 0.                          | (None — starts from 0 or last committed watermark if any) |
 | `LAST_CHECKPOINT`  | Stop indexing after reaching this checkpoint sequence number.                                                                                  | (None — runs continuously)                                |
-| `PIPELINES`        | Comma-separated list of pipeline names to run. When set, only the named pipelines are active and all others are skipped.                       | (None — all pipelines run)                                |
+| `PIPELINES`        | Comma-separated list of pipeline names to run. When set, only the named pipelines are active and `./pipelines.toml` is ignored.                | (None — uses `./pipelines.toml`)                          |
 
 ### Ingestion Client
 Controls where the indexer fetches data from.
@@ -71,7 +71,7 @@ The indexer has the ability to broadcast the data being stored in the database o
 | `NATS_SUBJECT_PREFIX`  | Value added to the front of topics.                                                                                                            | `indexer` |
 | `REDIS_URL`            | Url to Redis server. This specific transport is activated when this value is assigned.                                                         | (None)    |
 | `REDIS_CHANNEL_PREFIX` | Value added to the front of pub/sub channels                                                                                                   | `indexer` |
-| `SOCKET_IO_URL`        | Starts a socket.io web server on the provided url for clients to connect to. This specific transport is activated when this value is assigned. | (None)    |
+| `SOCKET_IO_URL`        | Starts an embedded Socket.IO web server on the provided socket address (e.g. `0.0.0.0:3000`). This specific transport is activated when this value is assigned. | (None)    |
 
 ### Monitoring
 Contains settings that provide logging or metrics about the state of the indexer.
@@ -101,10 +101,10 @@ Controls how checkpoints are gathered and written to the database.
 | Variable                       | Description                                                                                                                                        | Default |
 | ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
 | `WRITE_CONCURRENCY`            | Number of pipeline committers that can write to the database simultaneously.                                                                       | `5`     |
-| `COLLECT_INTERVAL_MS`          | How frequently the pipeline collects processed results into a batch, in milliseconds.                                                              | `500`   |
 | `WATERMARK_INTERVAL_MS`        | How frequently the pipeline updates its progress watermark in the database, in milliseconds.                                                       | `500`   |
 | `WATERMARK_INTERVAL_JITTER_MS` | Random jitter added to the watermark interval to spread out writes when running multiple indexer instances.                                        | `0`     |
-| `MIN_EAGER_ROWS`               | Minimum number of rows in a batch before the pipeline will commit early without waiting for `COLLECT_INTERVAL_MS`.                                 | (None)  |
+| `MIN_BATCH_ROWS`               | Minimum number of rows to accumulate before committing a batch early without waiting for `MAX_BATCH_DELAY_MS`.                                     | `0`     |
+| `MAX_BATCH_DELAY_MS`           | Maximum time to wait before flushing a batch to the database, in milliseconds.                                                                     | `500`   |
 | `MAX_BATCH_CHECKPOINTS`        | Maximum number of checkpoints that can be grouped into a single commit batch.                                                                      | (None)  |
 | `PROCESSOR_CHANNEL_SIZE`       | Size of the internal channel between the processor and committer stages. Increasing this allows more checkpoints to be processed ahead of commits. | (None)  |
 

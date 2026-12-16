@@ -80,7 +80,7 @@ docker run --rm --network frontier \
   ghcr.io/algo-net/frontier-indexer:$INDEXER_VERSION
 ```
 
-All behaviour is controlled through environment variables and `pipelines.toml`. See [Container Configuration](docs/users/configuration.md) and [Data Retention](docs/users/data-retention.md) for the full list of available options.
+All behaviour is controlled through environment variables and `pipelines.toml`. See [Container Configuration](docs/users/configuration.md), [Monitoring and Alerting](docs/users/monitoring.md), and [Data Retention](docs/users/data-retention.md) for the full list of available options and bundled Prometheus/Grafana configs.
 
 ## Development
 The indexer is designed to be extended with application-specific additions for your own smart contracts. The `PACKAGES` environment variable controls which package groups are indexed (`world`, `app`, or both). Application-specific additions go in the `App` sections of the project to allow for clean updates as the world contracts change over time.

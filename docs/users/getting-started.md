@@ -56,7 +56,7 @@ services:
     ports:
       - 9090:9090
     volumes:
-      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml
+      - ./monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - ./prometheus/data/:/prometheus
     command:
       - '--config.file=/etc/prometheus/prometheus.yml'
@@ -86,24 +86,14 @@ Run it with:
 docker compose up -d
 ```
 
-### Configuring Prometheus
-The above example deploys a Prometheus container as part of the stack. In order for Prometheus to collect data from the indexer it requires a configuration file.
-The file will be located at `./prometheus/prometheus.yml` and a simple example configuration looks as follows:
+### Configuring Prometheus and Grafana
+A ready-to-use Prometheus configuration is included at `monitoring/prometheus/prometheus.yml` (scraping `indexer:9184` every 30 seconds), along with a pre-built Grafana operational dashboard, Unified Alerting rules, and optional Discord notification provisioning under `monitoring/grafana/`.
 
-``` yaml
-# prometheus.yml
-global:
-  scrape_interval: 30s
-
-scrape_configs:
-  - job_name: 'frontier-indexer'
-    static_configs:
-      - targets: ['indexer:9184'] # Change to your indexer host and port
-```
-Once in place you can restart the prometheus container and it should start recording telemetry for the indexer.
+See the [Monitoring and Alerting](monitoring.md) guide for setup instructions, dashboard import steps, and alert rule configuration.
 
 ## Next Steps
 
 - **Configuration**: To customize how the indexer behaves, see the [Container Configuration](configuration.md) guide.
+- **Monitoring**: To import the Grafana dashboard and enable alerting, see the [Monitoring and Alerting](monitoring.md) guide.
 - **Data Retention**: To configure TimescaleDB retention policies for event hypertables, see the [Data Retention](data-retention.md) guide.
 - **Developer Docs**: If you want to extend the indexer with your own smart contract handlers, visit the [Developer Documentation](../developers/).

@@ -46,4 +46,4 @@ The `AppContext` struct (`src/lib.rs`) is constructed once at startup and shared
 
 ## Monitoring
 
-The system exposes Prometheus metrics via `MetricsService` on `0.0.0.0:9184` by default (configurable via `METRICS_ADDRESS`), registered under the `frontier` namespace including `frontier_indexer_db` connection pool statistics.
+The system exposes Prometheus metrics via `MetricsService` on `0.0.0.0:9184` by default (configurable via `METRICS_ADDRESS`), registered under the `frontier` namespace including `frontier_indexer_db` connection pool statistics. Pre-built Prometheus scrape config, Grafana dashboard, and Unified Alerting rules are provided under `monitoring/` — see [Monitoring and Alerting](../users/monitoring.md).

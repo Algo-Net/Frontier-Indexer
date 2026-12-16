@@ -1,0 +1,284 @@
+# Grafana Alerting provisioning file for Frontier-Indexer
+# Mount into Grafana at: /etc/grafana/provisioning/alerting/frontier-indexer-alerts.yaml
+#
+# IMPORTANT: Replace every occurrence of `YOUR_SOURCE_ID` with the actual UID
+# of your `Frontier-Indexer` Prometheus datasource (found in Grafana at:
+# Connections -> Data sources -> Frontier-Indexer -> URL .../datasources/edit/<UID>).
+
+apiVersion: 1
+
+groups:
+  - orgId: 1
+    name: frontier-indexer-sync-alerts
+    folder: Frontier Indexer
+    interval: 30s
+    rules:
+      # 1a. Primary Lag + Freeze Detector (Warning: > 30s for 2m)
+      - uid: frontier_pipeline_lag_warn
+        title: Frontier Indexer - Pipeline Falling Behind (Warning)
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: YOUR_SOURCE_ID
+            model:
+              datasource:
+                type: prometheus
+                uid: YOUR_SOURCE_ID
+              editorMode: code
+              expr: max by (pipeline) (time() - (frontier_indexer_watermark_timestamp_ms_in_db / 1000))
+              instant: true
+              intervalMs: 1000
+              maxDataPoints: 43200
+              range: false
+              refId: A
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              datasource:
+                type: __expr__
+                uid: __expr__
+              expression: A
+              refId: C
+              type: threshold
+              conditions:
+                - evaluator:
+                    params:
+                      - 30
+                    type: gt
+                  operator:
+                    type: and
+                  query:
+                    params:
+                      - C
+                  reducer:
+                    type: last
+        noDataState: Alerting
+        execErrState: Alerting
+        for: 2m
+        annotations:
+          __dashboardUid__: adlwrk8
+          __panelId__: "8"
+          summary: "Pipeline {{ $labels.pipeline }} is falling behind (>30s)"
+          description: "DB watermark age for pipeline {{ $labels.pipeline }} is {{ printf \"%.1f\" $values.A.Value }}s (threshold: 30s). This fires on both slow indexing and complete pipeline/stream freezes."
+        labels:
+          service: frontier-indexer
+          severity: warning
+
+      # 1b. Primary Lag + Freeze Detector (Critical: > 120s for 2m)
+      - uid: frontier_pipeline_lag_crit
+        title: Frontier Indexer - Pipeline Severely Behind (Critical)
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: YOUR_SOURCE_ID
+            model:
+              datasource:
+                type: prometheus
+                uid: YOUR_SOURCE_ID
+              editorMode: code
+              expr: max by (pipeline) (time() - (frontier_indexer_watermark_timestamp_ms_in_db / 1000))
+              instant: true
+              intervalMs: 1000
+              maxDataPoints: 43200
+              range: false
+              refId: A
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              datasource:
+                type: __expr__
+                uid: __expr__
+              expression: A
+              refId: C
+              type: threshold
+              conditions:
+                - evaluator:
+                    params:
+                      - 120
+                    type: gt
+                  operator:
+                    type: and
+                  query:
+                    params:
+                      - C
+                  reducer:
+                    type: last
+        noDataState: Alerting
+        execErrState: Alerting
+        for: 2m
+        annotations:
+          __dashboardUid__: adlwrk8
+          __panelId__: "8"
+          summary: "CRITICAL: Pipeline {{ $labels.pipeline }} is >2m behind"
+          description: "DB watermark age for pipeline {{ $labels.pipeline }} is {{ printf \"%.1f\" $values.A.Value }}s (threshold: 120s)."
+        labels:
+          service: frontier-indexer
+          severity: critical
+
+      # 2. Stall Detector: Watermark Checkpoint Not Advancing
+      - uid: frontier_pipeline_stalled
+        title: Frontier Indexer - Pipeline Watermark Stalled
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: YOUR_SOURCE_ID
+            model:
+              datasource:
+                type: prometheus
+                uid: YOUR_SOURCE_ID
+              editorMode: code
+              expr: max by (pipeline) (increase(frontier_indexer_watermark_checkpoint_in_db[3m]))
+              instant: true
+              intervalMs: 1000
+              maxDataPoints: 43200
+              range: false
+              refId: A
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              datasource:
+                type: __expr__
+                uid: __expr__
+              expression: A
+              refId: C
+              type: threshold
+              conditions:
+                - evaluator:
+                    params:
+                      - 1
+                    type: lt
+                  operator:
+                    type: and
+                  query:
+                    params:
+                      - C
+                  reducer:
+                    type: last
+        noDataState: Alerting
+        execErrState: Alerting
+        for: 2m
+        annotations:
+          __dashboardUid__: adlwrk8
+          __panelId__: "8"
+          summary: "Pipeline {{ $labels.pipeline }} watermark is stalled"
+          description: "Pipeline {{ $labels.pipeline }} has not advanced its DB checkpoint watermark over the last 3m."
+        labels:
+          service: frontier-indexer
+          severity: critical
+
+      # 3. Early Warning: Checkpoint Gap Behind Live Stream Tip
+      - uid: frontier_checkpoint_gap_high
+        title: Frontier Indexer - Checkpoint Gap Behind Chain Head
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: YOUR_SOURCE_ID
+            model:
+              datasource:
+                type: prometheus
+                uid: YOUR_SOURCE_ID
+              editorMode: code
+              expr: max(frontier_indexer_latest_streamed_checkpoint) - min(frontier_indexer_watermark_checkpoint_in_db)
+              instant: true
+              intervalMs: 1000
+              maxDataPoints: 43200
+              range: false
+              refId: A
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              datasource:
+                type: __expr__
+                uid: __expr__
+              expression: A
+              refId: C
+              type: threshold
+              conditions:
+                - evaluator:
+                    params:
+                      - 50
+                    type: gt
+                  operator:
+                    type: and
+                  query:
+                    params:
+                      - C
+                  reducer:
+                    type: last
+        noDataState: OK
+        execErrState: Alerting
+        for: 2m
+        annotations:
+          __dashboardUid__: adlwrk8
+          __panelId__: "7"
+          summary: "Indexer is >50 checkpoints behind streamed chain tip"
+          description: "Worst-case DB watermark gap behind latest streamed checkpoint is {{ printf \"%.0f\" $values.A.Value }} checkpoints."
+        labels:
+          service: frontier-indexer
+          severity: warning
+
+      # 4. Process Down or Pipeline Missing
+      - uid: frontier_pipelines_missing
+        title: Frontier Indexer - Down or Missing Pipelines
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: YOUR_SOURCE_ID
+            model:
+              datasource:
+                type: prometheus
+                uid: YOUR_SOURCE_ID
+              editorMode: code
+              expr: count(frontier_indexer_watermark_checkpoint_in_db)
+              instant: true
+              intervalMs: 1000
+              maxDataPoints: 43200
+              range: false
+              refId: A
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              datasource:
+                type: __expr__
+                uid: __expr__
+              expression: A
+              refId: C
+              type: threshold
+              conditions:
+                - evaluator:
+                    params:
+                      - 60
+                    type: lt
+                  operator:
+                    type: and
+                  query:
+                    params:
+                      - C
+                  reducer:
+                    type: last
+        noDataState: Alerting
+        execErrState: Alerting
+        for: 1m
+        annotations:
+          __dashboardUid__: adlwrk8
+          __panelId__: "2"
+          summary: "Frontier Indexer is down or missing pipelines"
+          description: "Expected 60 active pipelines reporting DB watermarks, currently seeing {{ $values.A.Value }} (or no data if scrape/process is down)."
+        labels:
+          service: frontier-indexer
+          severity: critical

@@ -1,0 +1,45 @@
+# Grafana Alerting provisioning file for Discord notifications (Frontier-Indexer)
+# Mount into Grafana at: /etc/grafana/provisioning/alerting/frontier-indexer-discord.yaml
+#
+# Required Grafana container environment variable:
+#   DISCORD_WEBHOOK_URL=https://discord.com/api/webhooks/<ID>/<TOKEN>
+#
+# Optional (for clickable alert links to your dashboard):
+#   GF_SERVER_ROOT_URL=https://your-grafana-domain.example.com
+
+apiVersion: 1
+
+contactPoints:
+  - orgId: 1
+    name: discord-frontier-indexer
+    receivers:
+      - uid: frontier_discord_webhook
+        type: discord
+        settings:
+          url: ${DISCORD_WEBHOOK_URL}
+          use_discord_username: false
+          title: '{{ if eq .Status "firing" }}🚨{{ else }}✅{{ end }} [{{ .Status | toUpper }}] {{ .CommonLabels.alertname }}'
+          message: |
+            {{ if gt (len .Alerts) 10 -}}
+            **{{ len .Alerts }} pipelines affected** (showing first 10):
+            {{ range slice .Alerts 0 10 -}}
+            • {{ .Annotations.summary }}
+            {{ end -}}
+            ...and {{ len (slice .Alerts 10) }} more.
+            {{ else -}}
+            {{ range .Alerts -}}
+            • **{{ .Annotations.summary }}**
+              {{ .Annotations.description }}
+            {{ end -}}
+            {{ end }}
+        disableResolveMessage: false
+
+policies:
+  - orgId: 1
+    receiver: discord-frontier-indexer
+    group_by:
+      - alertname
+      - severity
+    group_wait: 30s
+    group_interval: 5m
+    repeat_interval: 1h

@@ -4,6 +4,7 @@ use std::path::Path;
 use std::str::FromStr;
 
 use move_core_types::account_address::AccountAddress;
+use sui_indexer_alt_framework::pipeline::Processor;
 use sui_indexer_alt_framework::pipeline::sequential::Handler;
 use sui_sdk_types::Address;
 use sui_types::collection_types::{Entry, VecMap};
@@ -11,52 +12,66 @@ use sui_types::dynamic_field::Field;
 use sui_types::id::UID;
 use sui_types::base_types::ObjectID;
 
-use crate::handlers::world::{EntityAction, EntityHandler, is_newer};
+use crate::handlers::world::{
+    EntityAction, EntityDockedHandler, EntityHandler, EntityUndockedHandler, is_newer,
+};
 use crate::models::MoveTypeName;
 use crate::models::system::{StoredTableRecord, TableRegistry};
 use crate::models::world::{
     MoveAction, MoveComponent, MoveComponentKey, MoveDrawKind, MoveEmpty, MoveEntity,
-    MoveEntityKey, MoveKillmail, MoveKillmailKey, MoveLossType, MovePolicy, MovePolicyStatus,
-    MoveQuantityKind, MoveRequirement, MoveRuleKey, MoveValue, MoveVariant, MoveVariantKey,
-    MoveVecSet, StoredEntity,
+    MoveEntityDocked, MoveEntityKey, MoveEntityUndocked, MoveKillmail, MoveKillmailKey,
+    MoveLossType, MovePolicy, MovePolicyStatus, MoveQuantityKind, MoveRequirement, MoveRuleKey,
+    MoveValue, MoveVariant, MoveVariantKey, MoveVecSet, StoredEntity,
 };
 use crate::pipelines::PipelineConfig;
 use crate::{AppContext, AppEnv};
 
 #[test]
-fn pipelines_toml_loads_all_84_pipelines() {
+fn pipelines_toml_loads_all_86_pipelines() {
     let cfg = PipelineConfig::from_file(Path::new("./pipelines.toml")).unwrap();
-    assert_eq!(cfg.pipelines.len(), 84);
+    assert_eq!(cfg.pipelines.len(), 86);
     assert_eq!(cfg.pipelines.get("address_aliases"), Some(&false));
     assert_eq!(cfg.pipelines.get("transaction_digests"), Some(&true));
     assert_eq!(cfg.pipelines.get("entities"), Some(&true));
+    assert_eq!(cfg.pipelines.get("entity_dockings"), Some(&true));
+    assert_eq!(cfg.pipelines.get("entity_docked"), Some(&true));
+    assert_eq!(cfg.pipelines.get("entity_undocked"), Some(&true));
     assert_eq!(cfg.pipelines.get("power_grids"), Some(&true));
     assert_eq!(cfg.pipelines.get("inventories"), Some(&true));
     assert_eq!(cfg.pipelines.get("items_deposited"), Some(&true));
     assert_eq!(cfg.pipelines.get("items_withdrawn"), Some(&true));
     assert_eq!(cfg.pipelines.get("items_destroyed"), Some(&true));
     assert_eq!(cfg.pipelines.get("killmails"), Some(&true));
-    assert_eq!(cfg.pipelines.get("eve_treasury"), Some(&true));
-    assert_eq!(cfg.pipelines.get("eve_currency"), Some(&true));
-    assert_eq!(cfg.pipelines.get("eve_coins"), Some(&true));
-    assert_eq!(cfg.pipelines.get("eve_coin_flows"), Some(&true));
+    assert_eq!(cfg.pipelines.get("eve_treasury"), Some(&false));
+    assert_eq!(cfg.pipelines.get("eve_currency"), Some(&false));
+    assert_eq!(cfg.pipelines.get("eve_coins"), Some(&false));
+    assert_eq!(cfg.pipelines.get("eve_coin_flows"), Some(&false));
 }
 
 #[test]
-fn testnet_world_packages_contains_all_10_c8_packages() {
+fn testnet_world_packages_contains_all_19_c8_packages() {
     let ctx = AppContext::new(AppEnv::Testnet, TableRegistry::empty());
-    assert_eq!(ctx.world_packages.len(), 10);
+    assert_eq!(ctx.world_packages.len(), 19);
 
     let expected = [
         "0x69391a9f041505d76bca1377f013a71c3330512925a2ba8b66585cd459a63c68",
+        "0x229a60f49a128e566b5a9b38de03cb5509a7affac5a4807854f0555e5f0c421f",
         "0xb7e1d0005ca7a53bb38ed60070738dd03372440c4e0a09d43987e7dc46349c12",
+        "0x71610402423d68b6ae2a6ac42acbafeddb5b39feb59663b3223e83d2b9fde710",
         "0x2feb4f4e7ddadb053c445426e5104d2482b64f2f8b3803c914cf4974da3b0254",
+        "0x06fef82b2ea3805244db8d36345bc765aa77dbd5929b556b42b29abba6a91c17",
         "0xb62f90d0907fc4a76d94b8ff3446ef17f44a203663c6d85945ed54d628042281",
+        "0x93375adfa778e1a85bf752b6a82980489dfd34475839060e14764bcacb06bbb8",
         "0x36c569fed82d786c3fe6edc31e85252df8d6ac585da471f86c2a2b04aeaafc4f",
+        "0xff08d0138afc5ca4eaae8f0b100bb917c8acc8aad81a62f8a96f1018997a1b17",
         "0x83d87ac49045b7a439fb03ea9453bbfa75b783a733a13ae90145fed943e2c72f",
+        "0xca40c5f12024dc2e0328888a2ab45d5ebfe613299d34cad15d8e52449ccefda9",
         "0x08f6ccd3c9759f6982d9275d4300315f4d3daf58db106435efb344498b5da53d",
+        "0x288461f0e286dd917213633966543fa2bf7fe0946e81807b3f1a192b982afe41",
         "0xb97572a176f61aee470d4bd663b90ff5e81e1c3992a36d62f0aca70597661837",
+        "0x2584505e923d0fe754b908132e26f25b64c0d74c1f377900b1c73ee11c3d2b21",
         "0x28b3e4df4b981306ca71d4553987ec59fa528c24061ceb53bcaeb86ac4efc6a6",
+        "0x0eca57223767c8b876ca324a33658977e163c039995dc29f07d7e9a982338cf2",
         "0x6650288590f434ffcd4d12b00486980cfd686d70da31c72e115847b199dea363",
     ];
 
@@ -402,4 +417,37 @@ fn table_registry_cache_respects_checkpoint_and_field_name() {
     let updated = reg.get_record("0xtable").unwrap();
     assert_eq!(updated.parent_id, "0xentity_b");
     assert_eq!(updated.field_name, "balances");
+}
+
+#[test]
+fn bcs_deserializes_entity_docking_events() {
+    #[derive(serde::Serialize)]
+    struct SerDockEvent {
+        target_id: Address,
+        chaser_id: Address,
+    }
+
+    let target =
+        Address::from_str("0x69391a9f041505d76bca1377f013a71c3330512925a2ba8b66585cd459a63c68")
+            .unwrap();
+    let chaser =
+        Address::from_str("0x229a60f49a128e566b5a9b38de03cb5509a7affac5a4807854f0555e5f0c421f")
+            .unwrap();
+
+    let payload = SerDockEvent {
+        target_id: target,
+        chaser_id: chaser,
+    };
+    let bytes = bcs::to_bytes(&payload).unwrap();
+
+    let docked: MoveEntityDocked = bcs::from_bytes(&bytes).unwrap();
+    assert_eq!(docked.target_id, target);
+    assert_eq!(docked.chaser_id, chaser);
+
+    let undocked: MoveEntityUndocked = bcs::from_bytes(&bytes).unwrap();
+    assert_eq!(undocked.target_id, target);
+    assert_eq!(undocked.chaser_id, chaser);
+
+    assert_eq!(EntityDockedHandler::NAME, "entity_docked");
+    assert_eq!(EntityUndockedHandler::NAME, "entity_undocked");
 }

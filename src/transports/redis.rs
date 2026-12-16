@@ -35,16 +35,14 @@ impl RedisTransport {
     }
 }
 
-// Address Aliases
 #[async_trait]
 impl Routing<AddressAliases> for RedisTransport {
     async fn send(&self, _pipeline: &'static str, item: &AddressAliases) -> anyhow::Result<()> {
-        let channel = format!("{}:{}:{}", "address_aliases", item.id, "updated");
-        self.send(channel, item).await
+        let routing = format!("address_aliases:{}:updated", item.id);
+        self.send(routing, item).await
     }
 }
 
-// Transaction Digests
 #[async_trait]
 impl Routing<StoredTransactionDigest> for RedisTransport {
     async fn send(
@@ -56,753 +54,857 @@ impl Routing<StoredTransactionDigest> for RedisTransport {
     }
 }
 
-// Owner Caps
 #[async_trait]
-impl Routing<StoredOwnerCapCreated> for RedisTransport {
-    async fn send(
-        &self,
-        _pipeline: &'static str,
-        item: &StoredOwnerCapCreated,
-    ) -> anyhow::Result<()> {
-        let channel = format!("{}:{}:{}", "owner_cap", item.id, "created");
-        self.send(channel, item).await
-    }
-}
-
-#[async_trait]
-impl Routing<OwnerCapAction> for RedisTransport {
-    async fn send(&self, _pipeline: &'static str, action: &OwnerCapAction) -> anyhow::Result<()> {
+impl Routing<EntityAction> for RedisTransport {
+    async fn send(&self, _pipeline: &'static str, action: &EntityAction) -> anyhow::Result<()> {
         match action {
-            OwnerCapAction::Upsert(item) => {
-                let channel = format!("{}:{}:{}", "owner_cap", item.id, "updated");
-                self.send(channel, item).await
+            EntityAction::Upsert { data, .. } => {
+                let routing = format!("entity:{}:updated", data.id);
+                self.send(routing, data).await
             }
-            OwnerCapAction::Delete(id_str) => {
-                let channel = format!("{}:{}:{}", "owner_cap", id_str, "deleted");
-                self.send(channel, id_str).await
+            EntityAction::Delete { id, .. } => {
+                let routing = format!("entity:{}:deleted", id);
+                self.send(routing, id).await
             }
         }
     }
 }
 
 #[async_trait]
-impl Routing<StoredOwnerCapTransferred> for RedisTransport {
-    async fn send(
-        &self,
-        _pipeline: &'static str,
-        item: &StoredOwnerCapTransferred,
-    ) -> anyhow::Result<()> {
-        let channel = format!("{}:{}:{}", "owner_cap", item.id, "transferred");
-        self.send(channel, item).await
-    }
-}
-
-// Assemblies
-#[async_trait]
-impl Routing<StoredAssemblyCreated> for RedisTransport {
-    async fn send(
-        &self,
-        _pipeline: &'static str,
-        item: &StoredAssemblyCreated,
-    ) -> anyhow::Result<()> {
-        let channel = format!("{}:{}:{}", "assembly", item.id, "created");
-        self.send(channel, item).await
-    }
-}
-
-#[async_trait]
-impl Routing<AssemblyAction> for RedisTransport {
-    async fn send(&self, _pipeline: &'static str, action: &AssemblyAction) -> anyhow::Result<()> {
+impl Routing<EntityActionMapAction> for RedisTransport {
+    async fn send(&self, _pipeline: &'static str, action: &EntityActionMapAction) -> anyhow::Result<()> {
         match action {
-            AssemblyAction::Upsert(item) => {
-                let channel = format!("{}:{}:{}", "assembly", item.id, "updated");
-                self.send(channel, item).await
+            EntityActionMapAction::Upsert { data, .. } => {
+                let routing = format!("entity_actions:{}:updated", data.entity_id);
+                self.send(routing, data).await
             }
-            AssemblyAction::Delete(id_str) => {
-                let channel = format!("{}:{}:{}", "assembly", id_str, "deleted");
-                self.send(channel, id_str).await
-            }
-        }
-    }
-}
-
-// Extensions
-#[async_trait]
-impl Routing<StoredExtensionFrozen> for RedisTransport {
-    async fn send(
-        &self,
-        _pipeline: &'static str,
-        item: &StoredExtensionFrozen,
-    ) -> anyhow::Result<()> {
-        let channel = format!("{}:{}:{}", "extension", item.id, "frozen");
-        self.send(channel, item).await
-    }
-}
-
-// Gates
-#[async_trait]
-impl Routing<GateConfigAction> for RedisTransport {
-    async fn send(&self, _pipeline: &'static str, action: &GateConfigAction) -> anyhow::Result<()> {
-        match action {
-            GateConfigAction::Register(_table) => Ok(()),
-            GateConfigAction::Upsert(item) => {
-                let channel = format!("{}:{}:{}", "gate_config", item.type_id, "updated");
-                self.send(channel, item).await
-            }
-            GateConfigAction::Delete(id_str) => {
-                let channel = format!("{}:{}:{}", "gate_config", id_str, "deleted");
-                self.send(channel, id_str).await
+            EntityActionMapAction::Delete { id, .. } => {
+                let routing = format!("entity_actions:{}:deleted", id);
+                self.send(routing, id).await
             }
         }
     }
 }
 
 #[async_trait]
-impl Routing<StoredGateCreated> for RedisTransport {
-    async fn send(&self, _pipeline: &'static str, item: &StoredGateCreated) -> anyhow::Result<()> {
-        let channel = format!("{}:{}:{}", "gate", item.id, "created");
-        self.send(channel, item).await
-    }
-}
-
-#[async_trait]
-impl Routing<StoredGateExtensionAuthorized> for RedisTransport {
-    async fn send(
-        &self,
-        _pipeline: &'static str,
-        item: &StoredGateExtensionAuthorized,
-    ) -> anyhow::Result<()> {
-        let channel = format!("{}:{}:{}", "gate", item.id, "extension_authorized");
-        self.send(channel, item).await
-    }
-}
-
-#[async_trait]
-impl Routing<StoredGateExtensionRevoked> for RedisTransport {
-    async fn send(
-        &self,
-        _pipeline: &'static str,
-        item: &StoredGateExtensionRevoked,
-    ) -> anyhow::Result<()> {
-        let channel = format!("{}:{}:{}", "gate", item.id, "extension_revoked");
-        self.send(channel, item).await
-    }
-}
-
-#[async_trait]
-impl Routing<GateAction> for RedisTransport {
-    async fn send(&self, _pipeline: &'static str, action: &GateAction) -> anyhow::Result<()> {
+impl Routing<EntityDockingAction> for RedisTransport {
+    async fn send(&self, _pipeline: &'static str, action: &EntityDockingAction) -> anyhow::Result<()> {
         match action {
-            GateAction::Freeze(item) => {
-                let channel = format!("{}:{}:{}", "gate", item.id, "extension_frozen");
-                self.send(channel, item).await
+            EntityDockingAction::Upsert { data, .. } => {
+                let routing = format!("entity_docking:{}:updated", data.entity_id);
+                self.send(routing, data).await
             }
-            GateAction::Upsert(item) => {
-                let channel = format!("{}:{}:{}", "gate", item.id, "updated");
-                self.send(channel, item).await
-            }
-            GateAction::Delete(id_str) => {
-                let channel = format!("{}:{}:{}", "gate", id_str, "deleted");
-                self.send(channel, id_str).await
+            EntityDockingAction::Delete { id, .. } => {
+                let routing = format!("entity_docking:{}:deleted", id);
+                self.send(routing, id).await
             }
         }
     }
 }
 
 #[async_trait]
-impl Routing<StoredGateJumped> for RedisTransport {
-    async fn send(&self, _pipeline: &'static str, item: &StoredGateJumped) -> anyhow::Result<()> {
-        let channel = format!("{}:{}:{}", "gate", item.departure_id, "jumped");
-        _ = self.send(channel, item).await;
-
-        let channel = format!("{}:{}:{}", "gate", item.destination_id, "jumped");
-        self.send(channel, item).await
-    }
-}
-
-#[async_trait]
-impl Routing<StoredGateLinked> for RedisTransport {
-    async fn send(&self, _pipeline: &'static str, item: &StoredGateLinked) -> anyhow::Result<()> {
-        let channel = format!("{}:{}:{}", "gate", item.departure_id, "linked");
-        _ = self.send(channel, item).await;
-
-        let channel = format!("{}:{}:{}", "gate", item.destination_id, "linked");
-        self.send(channel, item).await
-    }
-}
-
-#[async_trait]
-impl Routing<GatePermitAction> for RedisTransport {
-    async fn send(&self, _pipeline: &'static str, action: &GatePermitAction) -> anyhow::Result<()> {
+impl Routing<EntityPolicyAction> for RedisTransport {
+    async fn send(&self, _pipeline: &'static str, action: &EntityPolicyAction) -> anyhow::Result<()> {
         match action {
-            GatePermitAction::Upsert(item) => {
-                let channel = format!("{}:{}:{}", "permit", item.id, "issued");
-                self.send(channel, item).await
+            EntityPolicyAction::Upsert { data, .. } => {
+                let routing = format!("entity_policy:{}:updated", data.entity_id);
+                self.send(routing, data).await
             }
-            GatePermitAction::Delete(id_str) => {
-                let channel = format!("{}:{}:{}", "permit", id_str, "deleted");
-                self.send(channel, id_str).await
+            EntityPolicyAction::Delete { id, .. } => {
+                let routing = format!("entity_policy:{}:deleted", id);
+                self.send(routing, id).await
             }
         }
     }
 }
 
 #[async_trait]
-impl Routing<StoredGatePermitIssued> for RedisTransport {
-    async fn send(
-        &self,
-        _pipeline: &'static str,
-        item: &StoredGatePermitIssued,
-    ) -> anyhow::Result<()> {
-        let channel = format!("{}:{}:{}", "permit", item.character_id, "issued");
-        _ = self.send(channel, item).await;
-
-        let channel = format!("{}:{}:{}", "permit", item.departure_id, "issued");
-        _ = self.send(channel, item).await;
-
-        let channel = format!("{}:{}:{}", "permit", item.destination_id, "issued");
-        self.send(channel, item).await
-    }
-}
-
-#[async_trait]
-impl Routing<StoredGateUnlinked> for RedisTransport {
-    async fn send(&self, _pipeline: &'static str, item: &StoredGateUnlinked) -> anyhow::Result<()> {
-        let channel = format!("{}:{}:{}", "gate", item.departure_id, "unlinked");
-        _ = self.send(channel, item).await;
-
-        let channel = format!("{}:{}:{}", "gate", item.destination_id, "unlinked");
-        self.send(channel, item).await
-    }
-}
-
-// Network Nodes
-#[async_trait]
-impl Routing<StoredNetworkNodeCreated> for RedisTransport {
-    async fn send(
-        &self,
-        _pipeline: &'static str,
-        item: &StoredNetworkNodeCreated,
-    ) -> anyhow::Result<()> {
-        let channel = format!("{}:{}:{}", "network_node", item.id, "created");
-        self.send(channel, item).await
-    }
-}
-
-#[async_trait]
-impl Routing<NetworkNodeAction> for RedisTransport {
-    async fn send(
-        &self,
-        _pipeline: &'static str,
-        action: &NetworkNodeAction,
-    ) -> anyhow::Result<()> {
+impl Routing<AccessCapAction> for RedisTransport {
+    async fn send(&self, _pipeline: &'static str, action: &AccessCapAction) -> anyhow::Result<()> {
         match action {
-            NetworkNodeAction::Upsert(item) => {
-                let channel = format!("{}:{}:{}", "network_node", item.id, "updated");
-                self.send(channel, item).await
+            AccessCapAction::Upsert { data, .. } => {
+                let routing = format!("access_cap:{}:updated", data.id);
+                self.send(routing, data).await
             }
-            NetworkNodeAction::Delete(id_str) => {
-                let channel = format!("{}:{}:{}", "network_node", id_str, "deleted");
-                self.send(channel, id_str).await
+            AccessCapAction::Delete { id, .. } => {
+                let routing = format!("access_cap:{}:deleted", id);
+                self.send(routing, id).await
             }
         }
     }
 }
 
-// Storage Units
 #[async_trait]
-impl Routing<StoredStorageUnitCreated> for RedisTransport {
-    async fn send(
-        &self,
-        _pipeline: &'static str,
-        item: &StoredStorageUnitCreated,
-    ) -> anyhow::Result<()> {
-        let channel = format!("{}:{}:{}", "storage_unit", item.id, "created");
-        self.send(channel, item).await
-    }
-}
-
-#[async_trait]
-impl Routing<StoredStorageUnitExtensionAuthorized> for RedisTransport {
-    async fn send(
-        &self,
-        _pipeline: &'static str,
-        item: &StoredStorageUnitExtensionAuthorized,
-    ) -> anyhow::Result<()> {
-        let channel = format!("{}:{}:{}", "storage_unit", item.id, "extension_authorized");
-        self.send(channel, item).await
-    }
-}
-
-#[async_trait]
-impl Routing<StoredStorageUnitExtensionRevoked> for RedisTransport {
-    async fn send(
-        &self,
-        _pipeline: &'static str,
-        item: &StoredStorageUnitExtensionRevoked,
-    ) -> anyhow::Result<()> {
-        let channel = format!("{}:{}:{}", "storage_unit", item.id, "extension_revoked");
-        self.send(channel, item).await
-    }
-}
-
-#[async_trait]
-impl Routing<StorageUnitAction> for RedisTransport {
-    async fn send(
-        &self,
-        _pipeline: &'static str,
-        action: &StorageUnitAction,
-    ) -> anyhow::Result<()> {
+impl Routing<ManifestCapAction> for RedisTransport {
+    async fn send(&self, _pipeline: &'static str, action: &ManifestCapAction) -> anyhow::Result<()> {
         match action {
-            StorageUnitAction::Freeze(item) => {
-                let channel = format!("{}:{}:{}", "storage_unit", item.id, "extension_frozen");
-                self.send(channel, item).await
+            ManifestCapAction::Upsert { data, .. } => {
+                let routing = format!("manifest_cap:{}:updated", data.id);
+                self.send(routing, data).await
             }
-            StorageUnitAction::Upsert(item) => {
-                let channel = format!("{}:{}:{}", "storage_unit", item.id, "updated");
-                self.send(channel, item).await
-            }
-            StorageUnitAction::Delete(id_str) => {
-                let channel = format!("{}:{}:{}", "storage_unit", id_str, "deleted");
-                self.send(channel, id_str).await
+            ManifestCapAction::Delete { id, .. } => {
+                let routing = format!("manifest_cap:{}:deleted", id);
+                self.send(routing, id).await
             }
         }
     }
 }
 
-// Turrets
 #[async_trait]
-impl Routing<StoredTurretCreated> for RedisTransport {
-    async fn send(
-        &self,
-        _pipeline: &'static str,
-        item: &StoredTurretCreated,
-    ) -> anyhow::Result<()> {
-        let channel = format!("{}:{}:{}", "turret", item.id, "created");
-        self.send(channel, item).await
-    }
-}
-
-#[async_trait]
-impl Routing<StoredTurretExtensionAuthorized> for RedisTransport {
-    async fn send(
-        &self,
-        _pipeline: &'static str,
-        item: &StoredTurretExtensionAuthorized,
-    ) -> anyhow::Result<()> {
-        let channel = format!("{}:{}:{}", "turret", item.id, "extension_authorized");
-        self.send(channel, item).await
-    }
-}
-
-#[async_trait]
-impl Routing<StoredTurretExtensionRevoked> for RedisTransport {
-    async fn send(
-        &self,
-        _pipeline: &'static str,
-        item: &StoredTurretExtensionRevoked,
-    ) -> anyhow::Result<()> {
-        let channel = format!("{}:{}:{}", "turret", item.id, "extension_revoked");
-        self.send(channel, item).await
-    }
-}
-
-#[async_trait]
-impl Routing<TurretAction> for RedisTransport {
-    async fn send(&self, _pipeline: &'static str, action: &TurretAction) -> anyhow::Result<()> {
+impl Routing<CharacterIdentityAction> for RedisTransport {
+    async fn send(&self, _pipeline: &'static str, action: &CharacterIdentityAction) -> anyhow::Result<()> {
         match action {
-            TurretAction::Freeze(item) => {
-                let channel = format!("{}:{}:{}", "turret", item.id, "extension_frozen");
-                self.send(channel, item).await
+            CharacterIdentityAction::Upsert { data, .. } => {
+                let routing = format!("character:{}:updated", data.entity_id);
+                self.send(routing, data).await
             }
-            TurretAction::Upsert(item) => {
-                let channel = format!("{}:{}:{}", "turret", item.id, "updated");
-                self.send(channel, item).await
-            }
-            TurretAction::Delete(id_str) => {
-                let channel = format!("{}:{}:{}", "turret", id_str, "deleted");
-                self.send(channel, id_str).await
+            CharacterIdentityAction::Delete { id, .. } => {
+                let routing = format!("character:{}:deleted", id);
+                self.send(routing, id).await
             }
         }
     }
 }
 
-// Characters
 #[async_trait]
-impl Routing<StoredCharacterCreated> for RedisTransport {
-    async fn send(
-        &self,
-        _pipeline: &'static str,
-        item: &StoredCharacterCreated,
-    ) -> anyhow::Result<()> {
-        let channel = format!("{}:{}:{}", "character", item.id, "created");
-        self.send(channel, item).await
-    }
-}
-
-#[async_trait]
-impl Routing<CharacterAction> for RedisTransport {
-    async fn send(&self, _pipeline: &'static str, action: &CharacterAction) -> anyhow::Result<()> {
+impl Routing<EntityMetadataAction> for RedisTransport {
+    async fn send(&self, _pipeline: &'static str, action: &EntityMetadataAction) -> anyhow::Result<()> {
         match action {
-            CharacterAction::Upsert(item) => {
-                let channel = format!("{}:{}:{}", "character", item.id, "updated");
-                self.send(channel, item).await
+            EntityMetadataAction::Upsert { data, .. } => {
+                let routing = format!("metadata:{}:updated", data.entity_id);
+                self.send(routing, data).await
             }
-            CharacterAction::Delete(id_str) => {
-                let channel = format!("{}:{}:{}", "character", id_str, "deleted");
-                self.send(channel, id_str).await
+            EntityMetadataAction::Delete { id, .. } => {
+                let routing = format!("metadata:{}:deleted", id);
+                self.send(routing, id).await
             }
         }
     }
 }
 
-// Killmails
+#[async_trait]
+impl Routing<PowerGridAction> for RedisTransport {
+    async fn send(&self, _pipeline: &'static str, action: &PowerGridAction) -> anyhow::Result<()> {
+        match action {
+            PowerGridAction::Upsert { data, .. } => {
+                let routing = format!("power_grid:{}:updated", data.entity_id);
+                self.send(routing, data).await
+            }
+            PowerGridAction::Delete { id, .. } => {
+                let routing = format!("power_grid:{}:deleted", id);
+                self.send(routing, id).await
+            }
+        }
+    }
+}
+
+#[async_trait]
+impl Routing<FuelBayAction> for RedisTransport {
+    async fn send(&self, _pipeline: &'static str, action: &FuelBayAction) -> anyhow::Result<()> {
+        match action {
+            FuelBayAction::Upsert { data, .. } => {
+                let routing = format!("fuel_bay:{}:updated", data.entity_id);
+                self.send(routing, data).await
+            }
+            FuelBayAction::Delete { id, .. } => {
+                let routing = format!("fuel_bay:{}:deleted", id);
+                self.send(routing, id).await
+            }
+        }
+    }
+}
+
+#[async_trait]
+impl Routing<GeneratorAction> for RedisTransport {
+    async fn send(&self, _pipeline: &'static str, action: &GeneratorAction) -> anyhow::Result<()> {
+        match action {
+            GeneratorAction::Upsert { data, .. } => {
+                let routing = format!("generator:{}:updated", data.entity_id);
+                self.send(routing, data).await
+            }
+            GeneratorAction::Delete { id, .. } => {
+                let routing = format!("generator:{}:deleted", id);
+                self.send(routing, id).await
+            }
+        }
+    }
+}
+
+#[async_trait]
+impl Routing<GenericModuleAction> for RedisTransport {
+    async fn send(&self, _pipeline: &'static str, action: &GenericModuleAction) -> anyhow::Result<()> {
+        match action {
+            GenericModuleAction::Upsert { data, .. } => {
+                let routing = format!("generic_module:{}:updated", data.entity_id);
+                self.send(routing, data).await
+            }
+            GenericModuleAction::Delete { id, .. } => {
+                let routing = format!("generic_module:{}:deleted", id);
+                self.send(routing, id).await
+            }
+        }
+    }
+}
+
+#[async_trait]
+impl Routing<EveTreasuryAction> for RedisTransport {
+    async fn send(&self, _pipeline: &'static str, action: &EveTreasuryAction) -> anyhow::Result<()> {
+        match action {
+            EveTreasuryAction::Upsert { data, .. } => {
+                let routing = format!("currency:{}:treasury_updated", data.id);
+                self.send(routing, data).await
+            }
+            EveTreasuryAction::Delete { id, .. } => {
+                let routing = format!("currency:{}:treasury_deleted", id);
+                self.send(routing, id).await
+            }
+        }
+    }
+}
+
+#[async_trait]
+impl Routing<EveCurrencyAction> for RedisTransport {
+    async fn send(&self, _pipeline: &'static str, action: &EveCurrencyAction) -> anyhow::Result<()> {
+        match action {
+            EveCurrencyAction::Upsert { data, .. } => {
+                let routing = format!("currency:{}:updated", data.id);
+                self.send(routing, data).await
+            }
+            EveCurrencyAction::Delete { id, .. } => {
+                let routing = format!("currency:{}:deleted", id);
+                self.send(routing, id).await
+            }
+        }
+    }
+}
+
+#[async_trait]
+impl Routing<EveCoinAction> for RedisTransport {
+    async fn send(&self, _pipeline: &'static str, action: &EveCoinAction) -> anyhow::Result<()> {
+        match action {
+            EveCoinAction::Upsert { data, .. } => {
+                let routing = format!("eve_coin:{}:updated", data.owner_address);
+                self.send(routing, data).await
+            }
+            EveCoinAction::Delete { id, .. } => {
+                let routing = format!("eve_coin:{}:deleted", id);
+                self.send(routing, id).await
+            }
+        }
+    }
+}
+
+#[async_trait]
+impl Routing<ManifestAction> for RedisTransport {
+    async fn send(&self, _pipeline: &'static str, action: &ManifestAction) -> anyhow::Result<()> {
+        match action {
+            ManifestAction::Register(_) => Ok(()),
+            ManifestAction::UpsertManifest { data, .. } => {
+                let routing = format!("manifest:{}:updated", data.id);
+                self.send(routing, data).await
+            }
+            ManifestAction::DeleteManifest { id, .. } => {
+                let routing = format!("manifest:{}:deleted", id);
+                self.send(routing, id).await
+            }
+            ManifestAction::UpsertCharacter { data, .. } => {
+                let routing = format!("manifest:{}:character_added", data.manifest_id);
+                self.send(routing, data).await
+            }
+            ManifestAction::DeleteCharacter { id, .. } => {
+                let routing = format!("manifest_character:{}:deleted", id);
+                self.send(routing, id).await
+            }
+        }
+    }
+}
+
+#[async_trait]
+impl Routing<AdminAclAction> for RedisTransport {
+    async fn send(&self, _pipeline: &'static str, action: &AdminAclAction) -> anyhow::Result<()> {
+        match action {
+            AdminAclAction::Register(_) => Ok(()),
+            AdminAclAction::Upsert { data, .. } => {
+                let routing = format!("admin_acl:{}:updated", data.acl_id);
+                self.send(routing, data).await
+            }
+            AdminAclAction::Delete { id, .. } => {
+                let routing = format!("admin_acl:{}:deleted", id);
+                self.send(routing, id).await
+            }
+        }
+    }
+}
+
+#[async_trait]
+impl Routing<CreationLayoutAction> for RedisTransport {
+    async fn send(
+        &self,
+        _pipeline: &'static str,
+        action: &CreationLayoutAction,
+    ) -> anyhow::Result<()> {
+        match action {
+            CreationLayoutAction::Register(_) => Ok(()),
+            CreationLayoutAction::UpsertLayout { data, .. } => {
+                let routing = format!("layout:{}:updated", data.entity_id);
+                self.send(routing, data).await
+            }
+            CreationLayoutAction::DeleteLayout { id, .. } => {
+                let routing = format!("layout:{}:deleted", id);
+                self.send(routing, id).await
+            }
+            CreationLayoutAction::UpsertSection { data, .. } => {
+                let routing = format!("layout:{}:section_updated", data.entity_id);
+                self.send(routing, data).await
+            }
+            CreationLayoutAction::DeleteSection { id, .. } => {
+                let routing = format!("layout_section:{}:deleted", id);
+                self.send(routing, id).await
+            }
+            CreationLayoutAction::UpsertModule { data, .. } => {
+                let routing = format!("layout:{}:module_updated", data.entity_id);
+                self.send(routing, data).await
+            }
+            CreationLayoutAction::DeleteModule { id, .. } => {
+                let routing = format!("layout_module:{}:deleted", id);
+                self.send(routing, id).await
+            }
+        }
+    }
+}
+
+#[async_trait]
+impl Routing<InventoryAction> for RedisTransport {
+    async fn send(&self, _pipeline: &'static str, action: &InventoryAction) -> anyhow::Result<()> {
+        match action {
+            InventoryAction::Register(_) => Ok(()),
+            InventoryAction::UpsertInventory { data, .. } => {
+                let routing = format!("inventory:{}:updated", data.entity_id);
+                self.send(routing, data).await
+            }
+            InventoryAction::DeleteInventory { id, .. } => {
+                let routing = format!("inventory:{}:deleted", id);
+                self.send(routing, id).await
+            }
+            InventoryAction::UpsertBalance { data, .. } => {
+                let routing = format!("inventory_balance:{}:updated", data.table_id);
+                self.send(routing, data).await
+            }
+            InventoryAction::DeleteBalance { id, .. } => {
+                let routing = format!("inventory_balance:{}:deleted", id);
+                self.send(routing, id).await
+            }
+        }
+    }
+}
+
+#[async_trait]
+impl Routing<StoredVariant> for RedisTransport {
+    async fn send(&self, _pipeline: &'static str, item: &StoredVariant) -> anyhow::Result<()> {
+        let routing = format!("variant:{}:created", item.id);
+        self.send(routing, item).await
+    }
+}
+
 #[async_trait]
 impl Routing<StoredKillmail> for RedisTransport {
     async fn send(&self, _pipeline: &'static str, item: &StoredKillmail) -> anyhow::Result<()> {
-        let channel = format!("{}:{}:{}", "killmail", item.id, "created");
-        self.send(channel, item).await
-    }
-}
-
-// Energy
-#[async_trait]
-impl Routing<EnergyConfigAction> for RedisTransport {
-    async fn send(
-        &self,
-        _pipeline: &'static str,
-        action: &EnergyConfigAction,
-    ) -> anyhow::Result<()> {
-        match action {
-            EnergyConfigAction::Register(_table) => Ok(()),
-            EnergyConfigAction::Upsert(item) => {
-                let channel = format!("{}:{}:{}", "energy_config", item.type_id, "updated");
-                self.send(channel, item).await
-            }
-            EnergyConfigAction::Delete(id_str) => {
-                let channel = format!("{}:{}:{}", "energy_config", id_str, "deleted");
-                self.send(channel, id_str).await
-            }
-        }
+        let routing = format!("killmail:{}:created", item.id);
+        self.send(routing, item).await
     }
 }
 
 #[async_trait]
-impl Routing<StoredEnergyProductionStarted> for RedisTransport {
-    async fn send(
-        &self,
-        _pipeline: &'static str,
-        item: &StoredEnergyProductionStarted,
-    ) -> anyhow::Result<()> {
-        let channel = format!("{}:{}:{}", "energy", item.id, "started");
-        self.send(channel, item).await
+impl Routing<StoredEveCoinFlow> for RedisTransport {
+    async fn send(&self, _pipeline: &'static str, item: &StoredEveCoinFlow) -> anyhow::Result<()> {
+        let routing = format!("eve_coin:{}:flow", item.owner_address);
+        self.send(routing, item).await
     }
 }
 
 #[async_trait]
-impl Routing<StoredEnergyProductionStopped> for RedisTransport {
-    async fn send(
-        &self,
-        _pipeline: &'static str,
-        item: &StoredEnergyProductionStopped,
-    ) -> anyhow::Result<()> {
-        let channel = format!("{}:{}:{}", "energy", item.id, "stopped");
-        self.send(channel, item).await
+impl Routing<StoredEntityCreated> for RedisTransport {
+    async fn send(&self, _pipeline: &'static str, item: &StoredEntityCreated) -> anyhow::Result<()> {
+        let routing = format!("entity:{}:created", item.entity_id);
+        self.send(routing, item).await
     }
 }
 
 #[async_trait]
-impl Routing<StoredEnergyReleased> for RedisTransport {
-    async fn send(
-        &self,
-        _pipeline: &'static str,
-        item: &StoredEnergyReleased,
-    ) -> anyhow::Result<()> {
-        let channel = format!("{}:{}:{}", "energy", item.id, "released");
-        self.send(channel, item).await
+impl Routing<StoredEntityDeleted> for RedisTransport {
+    async fn send(&self, _pipeline: &'static str, item: &StoredEntityDeleted) -> anyhow::Result<()> {
+        let routing = format!("entity:{}:deleted", item.entity_id);
+        self.send(routing, item).await
     }
 }
 
 #[async_trait]
-impl Routing<StoredEnergyReserved> for RedisTransport {
-    async fn send(
-        &self,
-        _pipeline: &'static str,
-        item: &StoredEnergyReserved,
-    ) -> anyhow::Result<()> {
-        let channel = format!("{}:{}:{}", "energy", item.id, "reserved");
-        self.send(channel, item).await
-    }
-}
-
-// Fuel
-#[async_trait]
-impl Routing<StoredFuelBurningStarted> for RedisTransport {
-    async fn send(
-        &self,
-        _pipeline: &'static str,
-        item: &StoredFuelBurningStarted,
-    ) -> anyhow::Result<()> {
-        let channel = format!("{}:{}:{}", "fuel", item.id, "started");
-        self.send(channel, item).await
+impl Routing<StoredAccessCapCreated> for RedisTransport {
+    async fn send(&self, _pipeline: &'static str, item: &StoredAccessCapCreated) -> anyhow::Result<()> {
+        let routing = format!("access_cap:{}:created", item.cap_id);
+        self.send(routing, item).await
     }
 }
 
 #[async_trait]
-impl Routing<StoredFuelBurningStopped> for RedisTransport {
-    async fn send(
-        &self,
-        _pipeline: &'static str,
-        item: &StoredFuelBurningStopped,
-    ) -> anyhow::Result<()> {
-        let channel = format!("{}:{}:{}", "fuel", item.id, "stopped");
-        self.send(channel, item).await
+impl Routing<StoredAccessCapDestroyed> for RedisTransport {
+    async fn send(&self, _pipeline: &'static str, item: &StoredAccessCapDestroyed) -> anyhow::Result<()> {
+        let routing = format!("access_cap:{}:destroyed", item.cap_id);
+        self.send(routing, item).await
     }
 }
 
 #[async_trait]
-impl Routing<StoredFuelBurningUpdated> for RedisTransport {
-    async fn send(
-        &self,
-        _pipeline: &'static str,
-        item: &StoredFuelBurningUpdated,
-    ) -> anyhow::Result<()> {
-        let channel = format!("{}:{}:{}", "fuel", item.id, "updated");
-        self.send(channel, item).await
+impl Routing<StoredAccessOpenChanged> for RedisTransport {
+    async fn send(&self, _pipeline: &'static str, item: &StoredAccessOpenChanged) -> anyhow::Result<()> {
+        let routing = format!("access:{}:open_changed", item.entity_id);
+        self.send(routing, item).await
     }
 }
 
 #[async_trait]
-impl Routing<FuelConfigAction> for RedisTransport {
-    async fn send(&self, _pipeline: &'static str, action: &FuelConfigAction) -> anyhow::Result<()> {
-        match action {
-            FuelConfigAction::Register(_table) => Ok(()),
-            FuelConfigAction::Upsert(item) => {
-                let channel = format!("{}:{}:{}", "fuel_config", item.type_id, "updated");
-                self.send(channel, item).await
-            }
-            FuelConfigAction::Delete(id_str) => {
-                let channel = format!("{}:{}:{}", "fuel_config", id_str, "deleted");
-                self.send(channel, id_str).await
-            }
-        }
+impl Routing<StoredAccessManifestAttached> for RedisTransport {
+    async fn send(&self, _pipeline: &'static str, item: &StoredAccessManifestAttached) -> anyhow::Result<()> {
+        let routing = format!("access:{}:manifest_attached", item.entity_id);
+        self.send(routing, item).await
     }
 }
 
 #[async_trait]
-impl Routing<StoredFuelDeleted> for RedisTransport {
-    async fn send(&self, _pipeline: &'static str, item: &StoredFuelDeleted) -> anyhow::Result<()> {
-        let channel = format!("{}:{}:{}", "fuel", item.id, "deleted");
-        self.send(channel, item).await
+impl Routing<StoredAccessManifestDetached> for RedisTransport {
+    async fn send(&self, _pipeline: &'static str, item: &StoredAccessManifestDetached) -> anyhow::Result<()> {
+        let routing = format!("access:{}:manifest_detached", item.entity_id);
+        self.send(routing, item).await
     }
 }
 
 #[async_trait]
-impl Routing<StoredFuelDeposited> for RedisTransport {
-    async fn send(
-        &self,
-        _pipeline: &'static str,
-        item: &StoredFuelDeposited,
-    ) -> anyhow::Result<()> {
-        let channel = format!("{}:{}:{}", "fuel", item.id, "deposited");
-        self.send(channel, item).await
+impl Routing<StoredAccessStatusChanged> for RedisTransport {
+    async fn send(&self, _pipeline: &'static str, item: &StoredAccessStatusChanged) -> anyhow::Result<()> {
+        let routing = format!("access:{}:status_changed", item.entity_id);
+        self.send(routing, item).await
     }
 }
 
 #[async_trait]
-impl Routing<StoredFuelEfficiencyRemoved> for RedisTransport {
-    async fn send(
-        &self,
-        _pipeline: &'static str,
-        item: &StoredFuelEfficiencyRemoved,
-    ) -> anyhow::Result<()> {
-        let channel = format!("{}:{}:{}", "fuel_config", item.type_id, "removed");
-        self.send(channel, item).await
+impl Routing<StoredAccessRuleChanged> for RedisTransport {
+    async fn send(&self, _pipeline: &'static str, item: &StoredAccessRuleChanged) -> anyhow::Result<()> {
+        let routing = format!("access:{}:rule_changed", item.entity_id);
+        self.send(routing, item).await
     }
 }
 
 #[async_trait]
-impl Routing<StoredFuelEfficiencySet> for RedisTransport {
-    async fn send(
-        &self,
-        _pipeline: &'static str,
-        item: &StoredFuelEfficiencySet,
-    ) -> anyhow::Result<()> {
-        let channel = format!("{}:{}:{}", "fuel_config", item.type_id, "set");
-        self.send(channel, item).await
+impl Routing<StoredManifestCreated> for RedisTransport {
+    async fn send(&self, _pipeline: &'static str, item: &StoredManifestCreated) -> anyhow::Result<()> {
+        let routing = format!("manifest:{}:created", item.manifest_id);
+        self.send(routing, item).await
+    }
+}
+
+#[async_trait]
+impl Routing<StoredManifestRenamed> for RedisTransport {
+    async fn send(&self, _pipeline: &'static str, item: &StoredManifestRenamed) -> anyhow::Result<()> {
+        let routing = format!("manifest:{}:renamed", item.manifest_id);
+        self.send(routing, item).await
+    }
+}
+
+#[async_trait]
+impl Routing<StoredManifestCharactersAdded> for RedisTransport {
+    async fn send(&self, _pipeline: &'static str, item: &StoredManifestCharactersAdded) -> anyhow::Result<()> {
+        let routing = format!("manifest:{}:characters_added", item.manifest_id);
+        self.send(routing, item).await
+    }
+}
+
+#[async_trait]
+impl Routing<StoredManifestCharactersRemoved> for RedisTransport {
+    async fn send(&self, _pipeline: &'static str, item: &StoredManifestCharactersRemoved) -> anyhow::Result<()> {
+        let routing = format!("manifest:{}:characters_removed", item.manifest_id);
+        self.send(routing, item).await
+    }
+}
+
+#[async_trait]
+impl Routing<StoredManifestDeleted> for RedisTransport {
+    async fn send(&self, _pipeline: &'static str, item: &StoredManifestDeleted) -> anyhow::Result<()> {
+        let routing = format!("manifest:{}:deleted", item.manifest_id);
+        self.send(routing, item).await
+    }
+}
+
+#[async_trait]
+impl Routing<StoredCharacterCreated> for RedisTransport {
+    async fn send(&self, _pipeline: &'static str, item: &StoredCharacterCreated) -> anyhow::Result<()> {
+        let routing = format!("character:{}:created", item.character_id);
+        self.send(routing, item).await
+    }
+}
+
+#[async_trait]
+impl Routing<StoredCharacterUpdated> for RedisTransport {
+    async fn send(&self, _pipeline: &'static str, item: &StoredCharacterUpdated) -> anyhow::Result<()> {
+        let routing = format!("character:{}:updated", item.character_id);
+        self.send(routing, item).await
+    }
+}
+
+#[async_trait]
+impl Routing<StoredMetadataChanged> for RedisTransport {
+    async fn send(&self, _pipeline: &'static str, item: &StoredMetadataChanged) -> anyhow::Result<()> {
+        let routing = format!("metadata:{}:changed", item.entity_id);
+        self.send(routing, item).await
+    }
+}
+
+#[async_trait]
+impl Routing<StoredLayoutSectionAdded> for RedisTransport {
+    async fn send(&self, _pipeline: &'static str, item: &StoredLayoutSectionAdded) -> anyhow::Result<()> {
+        let routing = format!("layout:{}:section_added", item.entity_id);
+        self.send(routing, item).await
+    }
+}
+
+#[async_trait]
+impl Routing<StoredLayoutSectionRemoved> for RedisTransport {
+    async fn send(&self, _pipeline: &'static str, item: &StoredLayoutSectionRemoved) -> anyhow::Result<()> {
+        let routing = format!("layout:{}:section_removed", item.entity_id);
+        self.send(routing, item).await
+    }
+}
+
+#[async_trait]
+impl Routing<StoredLayoutUninstalled> for RedisTransport {
+    async fn send(&self, _pipeline: &'static str, item: &StoredLayoutUninstalled) -> anyhow::Result<()> {
+        let routing = format!("layout:{}:uninstalled", item.entity_id);
+        self.send(routing, item).await
+    }
+}
+
+#[async_trait]
+impl Routing<StoredLayoutModuleAdded> for RedisTransport {
+    async fn send(&self, _pipeline: &'static str, item: &StoredLayoutModuleAdded) -> anyhow::Result<()> {
+        let routing = format!("layout:{}:module_added", item.entity_id);
+        self.send(routing, item).await
+    }
+}
+
+#[async_trait]
+impl Routing<StoredLayoutModuleRemoved> for RedisTransport {
+    async fn send(&self, _pipeline: &'static str, item: &StoredLayoutModuleRemoved) -> anyhow::Result<()> {
+        let routing = format!("layout:{}:module_removed", item.entity_id);
+        self.send(routing, item).await
+    }
+}
+
+#[async_trait]
+impl Routing<StoredLayoutModuleSectionMigrated> for RedisTransport {
+    async fn send(&self, _pipeline: &'static str, item: &StoredLayoutModuleSectionMigrated) -> anyhow::Result<()> {
+        let routing = format!("layout:{}:module_section_migrated", item.entity_id);
+        self.send(routing, item).await
+    }
+}
+
+#[async_trait]
+impl Routing<StoredVariantRegistered> for RedisTransport {
+    async fn send(&self, _pipeline: &'static str, item: &StoredVariantRegistered) -> anyhow::Result<()> {
+        let routing = format!("variant:{}:registered", item.variant_object_id);
+        self.send(routing, item).await
+    }
+}
+
+#[async_trait]
+impl Routing<StoredPowerGridInstalled> for RedisTransport {
+    async fn send(&self, _pipeline: &'static str, item: &StoredPowerGridInstalled) -> anyhow::Result<()> {
+        let routing = format!("power_grid:{}:installed", item.entity_id);
+        self.send(routing, item).await
+    }
+}
+
+#[async_trait]
+impl Routing<StoredPowerGridUninstalled> for RedisTransport {
+    async fn send(&self, _pipeline: &'static str, item: &StoredPowerGridUninstalled) -> anyhow::Result<()> {
+        let routing = format!("power_grid:{}:uninstalled", item.entity_id);
+        self.send(routing, item).await
+    }
+}
+
+#[async_trait]
+impl Routing<StoredPowerToggled> for RedisTransport {
+    async fn send(&self, _pipeline: &'static str, item: &StoredPowerToggled) -> anyhow::Result<()> {
+        let routing = format!("power_grid:{}:toggled", item.entity_id);
+        self.send(routing, item).await
+    }
+}
+
+#[async_trait]
+impl Routing<StoredPowerDrawChanged> for RedisTransport {
+    async fn send(&self, _pipeline: &'static str, item: &StoredPowerDrawChanged) -> anyhow::Result<()> {
+        let routing = format!("power_grid:{}:draw_changed", item.entity_id);
+        self.send(routing, item).await
+    }
+}
+
+#[async_trait]
+impl Routing<StoredFuelBayInstalled> for RedisTransport {
+    async fn send(&self, _pipeline: &'static str, item: &StoredFuelBayInstalled) -> anyhow::Result<()> {
+        let routing = format!("fuel_bay:{}:installed", item.entity_id);
+        self.send(routing, item).await
+    }
+}
+
+#[async_trait]
+impl Routing<StoredFuelBayUninstalled> for RedisTransport {
+    async fn send(&self, _pipeline: &'static str, item: &StoredFuelBayUninstalled) -> anyhow::Result<()> {
+        let routing = format!("fuel_bay:{}:uninstalled", item.entity_id);
+        self.send(routing, item).await
+    }
+}
+
+#[async_trait]
+impl Routing<StoredGeneratorInstalled> for RedisTransport {
+    async fn send(&self, _pipeline: &'static str, item: &StoredGeneratorInstalled) -> anyhow::Result<()> {
+        let routing = format!("generator:{}:installed", item.entity_id);
+        self.send(routing, item).await
+    }
+}
+
+#[async_trait]
+impl Routing<StoredGeneratorUninstalled> for RedisTransport {
+    async fn send(&self, _pipeline: &'static str, item: &StoredGeneratorUninstalled) -> anyhow::Result<()> {
+        let routing = format!("generator:{}:uninstalled", item.entity_id);
+        self.send(routing, item).await
+    }
+}
+
+#[async_trait]
+impl Routing<StoredFuelBayAttached> for RedisTransport {
+    async fn send(&self, _pipeline: &'static str, item: &StoredFuelBayAttached) -> anyhow::Result<()> {
+        let routing = format!("fuel_bay:{}:attached", item.entity_id);
+        self.send(routing, item).await
+    }
+}
+
+#[async_trait]
+impl Routing<StoredFuelBayDetached> for RedisTransport {
+    async fn send(&self, _pipeline: &'static str, item: &StoredFuelBayDetached) -> anyhow::Result<()> {
+        let routing = format!("fuel_bay:{}:detached", item.entity_id);
+        self.send(routing, item).await
+    }
+}
+
+#[async_trait]
+impl Routing<StoredFuelLoadDestroyed> for RedisTransport {
+    async fn send(&self, _pipeline: &'static str, item: &StoredFuelLoadDestroyed) -> anyhow::Result<()> {
+        let routing = format!("fuel:{}:load_destroyed", item.entity_id);
+        self.send(routing, item).await
+    }
+}
+
+#[async_trait]
+impl Routing<StoredFuelBayToggled> for RedisTransport {
+    async fn send(&self, _pipeline: &'static str, item: &StoredFuelBayToggled) -> anyhow::Result<()> {
+        let routing = format!("fuel_bay:{}:toggled", item.entity_id);
+        self.send(routing, item).await
     }
 }
 
 #[async_trait]
 impl Routing<StoredFuelWithdrawn> for RedisTransport {
-    async fn send(
-        &self,
-        _pipeline: &'static str,
-        item: &StoredFuelWithdrawn,
-    ) -> anyhow::Result<()> {
-        let channel = format!("{}:{}:{}", "fuel", item.id, "withdrawn");
-        self.send(channel, item).await
-    }
-}
-
-// Inventories
-#[async_trait]
-impl Routing<InventoryAction> for RedisTransport {
-    async fn send(&self, _pipeline: &'static str, action: &InventoryAction) -> anyhow::Result<()> {
-        match action {
-            InventoryAction::Upsert(item) => {
-                let channel = format!("{}:{}:{}", "inventory", item.id, "updated");
-                self.send(channel, item).await
-            }
-            InventoryAction::Delete(id_str) => {
-                let channel = format!("{}:{}:{}", "inventory", id_str, "deleted");
-                self.send(channel, id_str).await
-            }
-        }
+    async fn send(&self, _pipeline: &'static str, item: &StoredFuelWithdrawn) -> anyhow::Result<()> {
+        let routing = format!("fuel:{}:withdrawn", item.entity_id);
+        self.send(routing, item).await
     }
 }
 
 #[async_trait]
-impl Routing<StoredItemBurned> for RedisTransport {
-    async fn send(&self, _pipeline: &'static str, item: &StoredItemBurned) -> anyhow::Result<()> {
-        let channel = format!("{}:{}:{}", "item", item.assembly_id, "burned");
-        self.send(channel, item).await
+impl Routing<StoredFuelSiphoned> for RedisTransport {
+    async fn send(&self, _pipeline: &'static str, item: &StoredFuelSiphoned) -> anyhow::Result<()> {
+        let routing = format!("fuel:{}:siphoned", item.entity_id);
+        self.send(routing, item).await
     }
 }
 
 #[async_trait]
-impl Routing<StoredItemDeposited> for RedisTransport {
-    async fn send(
-        &self,
-        _pipeline: &'static str,
-        item: &StoredItemDeposited,
-    ) -> anyhow::Result<()> {
-        let channel = format!("{}:{}:{}", "item", item.assembly_id, "deposited");
-        self.send(channel, item).await
+impl Routing<StoredFuelAdded> for RedisTransport {
+    async fn send(&self, _pipeline: &'static str, item: &StoredFuelAdded) -> anyhow::Result<()> {
+        let routing = format!("fuel:{}:added", item.entity_id);
+        self.send(routing, item).await
     }
 }
 
 #[async_trait]
-impl Routing<StoredItemDestroyed> for RedisTransport {
-    async fn send(
-        &self,
-        _pipeline: &'static str,
-        item: &StoredItemDestroyed,
-    ) -> anyhow::Result<()> {
-        let channel = format!("{}:{}:{}", "item", item.assembly_id, "destroyed");
-        self.send(channel, item).await
+impl Routing<StoredGeneratorConnected> for RedisTransport {
+    async fn send(&self, _pipeline: &'static str, item: &StoredGeneratorConnected) -> anyhow::Result<()> {
+        let routing = format!("generator:{}:connected", item.entity_id);
+        self.send(routing, item).await
     }
 }
 
 #[async_trait]
-impl Routing<ItemAction> for RedisTransport {
-    async fn send(&self, _pipeline: &'static str, action: &ItemAction) -> anyhow::Result<()> {
-        match action {
-            ItemAction::Upsert(item) => {
-                let channel = format!("{}:{}:{}", "item", item.id, "updated");
-                self.send(channel, item).await
-            }
-            ItemAction::Delete(id_str) => {
-                let channel = format!("{}:{}:{}", "item", id_str, "deleted");
-                self.send(channel, id_str).await
-            }
-        }
+impl Routing<StoredGeneratorDisconnected> for RedisTransport {
+    async fn send(&self, _pipeline: &'static str, item: &StoredGeneratorDisconnected) -> anyhow::Result<()> {
+        let routing = format!("generator:{}:disconnected", item.entity_id);
+        self.send(routing, item).await
+    }
+}
+
+#[async_trait]
+impl Routing<StoredGeneratorToggled> for RedisTransport {
+    async fn send(&self, _pipeline: &'static str, item: &StoredGeneratorToggled) -> anyhow::Result<()> {
+        let routing = format!("generator:{}:toggled", item.entity_id);
+        self.send(routing, item).await
+    }
+}
+
+#[async_trait]
+impl Routing<StoredGeneratorOutputChanged> for RedisTransport {
+    async fn send(&self, _pipeline: &'static str, item: &StoredGeneratorOutputChanged) -> anyhow::Result<()> {
+        let routing = format!("generator:{}:output_changed", item.entity_id);
+        self.send(routing, item).await
+    }
+}
+
+#[async_trait]
+impl Routing<StoredGeneratorFuelTypeChanged> for RedisTransport {
+    async fn send(&self, _pipeline: &'static str, item: &StoredGeneratorFuelTypeChanged) -> anyhow::Result<()> {
+        let routing = format!("generator:{}:fuel_type_changed", item.entity_id);
+        self.send(routing, item).await
+    }
+}
+
+#[async_trait]
+impl Routing<StoredModuleConnected> for RedisTransport {
+    async fn send(&self, _pipeline: &'static str, item: &StoredModuleConnected) -> anyhow::Result<()> {
+        let routing = format!("power_module:{}:connected", item.entity_id);
+        self.send(routing, item).await
+    }
+}
+
+#[async_trait]
+impl Routing<StoredModuleDisconnected> for RedisTransport {
+    async fn send(&self, _pipeline: &'static str, item: &StoredModuleDisconnected) -> anyhow::Result<()> {
+        let routing = format!("power_module:{}:disconnected", item.entity_id);
+        self.send(routing, item).await
+    }
+}
+
+#[async_trait]
+impl Routing<StoredModulePriorityChanged> for RedisTransport {
+    async fn send(&self, _pipeline: &'static str, item: &StoredModulePriorityChanged) -> anyhow::Result<()> {
+        let routing = format!("power_module:{}:priority_changed", item.entity_id);
+        self.send(routing, item).await
+    }
+}
+
+#[async_trait]
+impl Routing<StoredModulePowerSpecChanged> for RedisTransport {
+    async fn send(&self, _pipeline: &'static str, item: &StoredModulePowerSpecChanged) -> anyhow::Result<()> {
+        let routing = format!("power_module:{}:power_spec_changed", item.entity_id);
+        self.send(routing, item).await
+    }
+}
+
+#[async_trait]
+impl Routing<StoredModuleDesiredStateChanged> for RedisTransport {
+    async fn send(&self, _pipeline: &'static str, item: &StoredModuleDesiredStateChanged) -> anyhow::Result<()> {
+        let routing = format!("power_module:{}:desired_state_changed", item.entity_id);
+        self.send(routing, item).await
+    }
+}
+
+#[async_trait]
+impl Routing<StoredInventoryInstalled> for RedisTransport {
+    async fn send(&self, _pipeline: &'static str, item: &StoredInventoryInstalled) -> anyhow::Result<()> {
+        let routing = format!("inventory:{}:installed", item.entity_id);
+        self.send(routing, item).await
+    }
+}
+
+#[async_trait]
+impl Routing<StoredInventoryUninstalled> for RedisTransport {
+    async fn send(&self, _pipeline: &'static str, item: &StoredInventoryUninstalled) -> anyhow::Result<()> {
+        let routing = format!("inventory:{}:uninstalled", item.entity_id);
+        self.send(routing, item).await
+    }
+}
+
+#[async_trait]
+impl Routing<StoredFuelItemDeposited> for RedisTransport {
+    async fn send(&self, _pipeline: &'static str, item: &StoredFuelItemDeposited) -> anyhow::Result<()> {
+        let routing = format!("fuel:{}:item_deposited", item.entity_id);
+        self.send(routing, item).await
     }
 }
 
 #[async_trait]
 impl Routing<StoredItemMinted> for RedisTransport {
     async fn send(&self, _pipeline: &'static str, item: &StoredItemMinted) -> anyhow::Result<()> {
-        let channel = format!("{}:{}:{}", "item", item.assembly_id, "minted");
-        self.send(channel, item).await
+        let routing = format!("item:{}:minted", item.entity_id);
+        self.send(routing, item).await
+    }
+}
+
+#[async_trait]
+impl Routing<StoredItemBurned> for RedisTransport {
+    async fn send(&self, _pipeline: &'static str, item: &StoredItemBurned) -> anyhow::Result<()> {
+        let routing = format!("item:{}:burned", item.entity_id);
+        self.send(routing, item).await
+    }
+}
+
+#[async_trait]
+impl Routing<StoredItemDeposited> for RedisTransport {
+    async fn send(&self, _pipeline: &'static str, item: &StoredItemDeposited) -> anyhow::Result<()> {
+        let routing = format!("item:{}:deposited", item.entity_id);
+        self.send(routing, item).await
+    }
+}
+
+#[async_trait]
+impl Routing<StoredItemsDeposited> for RedisTransport {
+    async fn send(&self, _pipeline: &'static str, item: &StoredItemsDeposited) -> anyhow::Result<()> {
+        let routing = format!("items:{}:deposited", item.entity_id);
+        self.send(routing, item).await
     }
 }
 
 #[async_trait]
 impl Routing<StoredItemWithdrawn> for RedisTransport {
+    async fn send(&self, _pipeline: &'static str, item: &StoredItemWithdrawn) -> anyhow::Result<()> {
+        let routing = format!("item:{}:withdrawn", item.entity_id);
+        self.send(routing, item).await
+    }
+}
+
+#[async_trait]
+impl Routing<StoredItemsWithdrawn> for RedisTransport {
+    async fn send(&self, _pipeline: &'static str, item: &StoredItemsWithdrawn) -> anyhow::Result<()> {
+        let routing = format!("items:{}:withdrawn", item.entity_id);
+        self.send(routing, item).await
+    }
+}
+
+#[async_trait]
+impl Routing<StoredItemsDestroyed> for RedisTransport {
+    async fn send(&self, _pipeline: &'static str, item: &StoredItemsDestroyed) -> anyhow::Result<()> {
+        let routing = format!("items:{}:destroyed", item.entity_id);
+        self.send(routing, item).await
+    }
+}
+
+#[async_trait]
+impl Routing<StoredInventoryMigrated> for RedisTransport {
     async fn send(
         &self,
         _pipeline: &'static str,
-        item: &StoredItemWithdrawn,
+        item: &StoredInventoryMigrated,
     ) -> anyhow::Result<()> {
-        let channel = format!("{}:{}:{}", "item", item.assembly_id, "withdrawn");
-        self.send(channel, item).await
-    }
-}
+        let from_routing = format!("inventory:{}:migrated", item.from_entity_id);
+        let _ = self.send(from_routing, item).await;
 
-// Locations
-#[async_trait]
-impl Routing<StoredLocationRevealed> for RedisTransport {
-    async fn send(
-        &self,
-        _pipeline: &'static str,
-        item: &StoredLocationRevealed,
-    ) -> anyhow::Result<()> {
-        let channel = format!("{}:{}:{}", "location", item.id, "revealed");
-        self.send(channel, item).await
-    }
-}
-
-// Status
-#[async_trait]
-impl Routing<StoredStatusChanged> for RedisTransport {
-    async fn send(
-        &self,
-        _pipeline: &'static str,
-        item: &StoredStatusChanged,
-    ) -> anyhow::Result<()> {
-        let channel = format!("{}:{}:{}", "status", item.id, "updated");
-        self.send(channel, item).await
-    }
-}
-
-// Rifts
-#[async_trait]
-impl Routing<RiftAction> for RedisTransport {
-    async fn send(&self, _pipeline: &'static str, action: &RiftAction) -> anyhow::Result<()> {
-        match action {
-            RiftAction::Upsert(item) => {
-                let channel = format!("{}:{}:{}", "rift", item.id, "updated");
-                self.send(channel, item).await
-            }
-            RiftAction::Delete(id_str) => {
-                let channel = format!("{}:{}:{}", "rift", id_str, "deleted");
-                self.send(channel, id_str).await
-            }
-        }
-    }
-}
-
-#[async_trait]
-impl Routing<StoredRiftLocationBroadcasted> for RedisTransport {
-    async fn send(
-        &self,
-        _pipeline: &'static str,
-        item: &StoredRiftLocationBroadcasted,
-    ) -> anyhow::Result<()> {
-        let channel = format!("{}:{}:{}", "rift", item.id, "revealed");
-        self.send(channel, item).await
-    }
-}
-
-#[async_trait]
-impl Routing<StoredRiftMiningStarted> for RedisTransport {
-    async fn send(
-        &self,
-        _pipeline: &'static str,
-        item: &StoredRiftMiningStarted,
-    ) -> anyhow::Result<()> {
-        // Note: This messsage broadcasts to the in-game id of the rift since they didnt include the on-chain id.
-        // Should get fixed in world v1 once available.
-        let channel = format!("{}:{}:{}", "rift", item.item_id, "mined");
-        self.send(channel, item).await
-    }
-}
-
-#[async_trait]
-impl Routing<StoredRiftSpawned> for RedisTransport {
-    async fn send(&self, _pipeline: &'static str, item: &StoredRiftSpawned) -> anyhow::Result<()> {
-        let channel = format!("{}:{}:{}", "rift", item.id, "spawned");
-        self.send(channel, item).await
+        let to_routing = format!("inventory:{}:migrated", item.to_entity_id);
+        self.send(to_routing, item).await
     }
 }

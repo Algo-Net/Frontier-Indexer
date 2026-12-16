@@ -28,17 +28,15 @@ impl SocketIoTransport {
     }
 }
 
-// Address Alias
 #[async_trait]
 impl Routing<AddressAliases> for SocketIoTransport {
     async fn send(&self, pipeline: &'static str, item: &AddressAliases) -> anyhow::Result<()> {
         let room = item.id.clone();
-        let event = format!("{}:{}", pipeline, "updated");
+        let event = format!("{}:updated", pipeline);
         self.send(room, event, item).await
     }
 }
 
-// Transaction Digests
 #[async_trait]
 impl Routing<StoredTransactionDigest> for SocketIoTransport {
     async fn send(
@@ -51,731 +49,950 @@ impl Routing<StoredTransactionDigest> for SocketIoTransport {
     }
 }
 
-// Owner Caps
 #[async_trait]
-impl Routing<StoredOwnerCapCreated> for SocketIoTransport {
-    async fn send(
-        &self,
-        pipeline: &'static str,
-        item: &StoredOwnerCapCreated,
-    ) -> anyhow::Result<()> {
-        let room = item.id.clone();
-        self.send(room, pipeline.to_string(), item).await
-    }
-}
-
-#[async_trait]
-impl Routing<OwnerCapAction> for SocketIoTransport {
-    async fn send(&self, pipeline: &'static str, action: &OwnerCapAction) -> anyhow::Result<()> {
+impl Routing<EntityAction> for SocketIoTransport {
+    async fn send(&self, pipeline: &'static str, action: &EntityAction) -> anyhow::Result<()> {
         match action {
-            OwnerCapAction::Upsert(item) => {
-                let room = item.id.clone();
-                let event = format!("{}:{}", pipeline, "updated");
-                self.send(room, event, item).await
+            EntityAction::Upsert { data, .. } => {
+                let room = data.id.clone();
+                let event = format!("{}:updated", pipeline);
+                self.send(room, event, data).await
             }
-            OwnerCapAction::Delete(id_str) => {
-                let event = format!("{}:{}", pipeline, "deleted");
-                self.send(id_str.clone(), event, id_str).await
+            EntityAction::Delete { id, .. } => {
+                let room = id.clone();
+                let event = format!("{}:deleted", pipeline);
+                self.send(room, event, id).await
             }
         }
     }
 }
 
 #[async_trait]
-impl Routing<StoredOwnerCapTransferred> for SocketIoTransport {
-    async fn send(
-        &self,
-        pipeline: &'static str,
-        item: &StoredOwnerCapTransferred,
-    ) -> anyhow::Result<()> {
-        let room = item.id.clone();
-        self.send(room, pipeline.to_string(), item).await
-    }
-}
-
-// Assemblies
-#[async_trait]
-impl Routing<StoredAssemblyCreated> for SocketIoTransport {
-    async fn send(
-        &self,
-        pipeline: &'static str,
-        item: &StoredAssemblyCreated,
-    ) -> anyhow::Result<()> {
-        let room = item.id.clone();
-        self.send(room, pipeline.to_string(), item).await
-    }
-}
-
-#[async_trait]
-impl Routing<AssemblyAction> for SocketIoTransport {
-    async fn send(&self, pipeline: &'static str, action: &AssemblyAction) -> anyhow::Result<()> {
+impl Routing<EntityActionMapAction> for SocketIoTransport {
+    async fn send(&self, pipeline: &'static str, action: &EntityActionMapAction) -> anyhow::Result<()> {
         match action {
-            AssemblyAction::Upsert(item) => {
-                let room = item.id.clone();
-                let event = format!("{}:{}", pipeline, "updated");
-                self.send(room, event, item).await
+            EntityActionMapAction::Upsert { data, .. } => {
+                let room = data.entity_id.clone();
+                let event = format!("{}:updated", pipeline);
+                self.send(room, event, data).await
             }
-            AssemblyAction::Delete(id_str) => {
-                let event = format!("{}:{}", pipeline, "deleted");
-                self.send(id_str.clone(), event, id_str).await
-            }
-        }
-    }
-}
-
-// Extensions
-#[async_trait]
-impl Routing<StoredExtensionFrozen> for SocketIoTransport {
-    async fn send(
-        &self,
-        pipeline: &'static str,
-        item: &StoredExtensionFrozen,
-    ) -> anyhow::Result<()> {
-        let room = item.id.clone();
-        self.send(room, pipeline.to_string(), item).await
-    }
-}
-
-// Gates
-#[async_trait]
-impl Routing<GateConfigAction> for SocketIoTransport {
-    async fn send(&self, pipeline: &'static str, action: &GateConfigAction) -> anyhow::Result<()> {
-        match action {
-            GateConfigAction::Register(_table) => Ok(()),
-            GateConfigAction::Upsert(item) => {
-                let event = format!("{}:{}", pipeline, "updated");
-                self.send(pipeline.to_string(), event, item).await
-            }
-            GateConfigAction::Delete(id_str) => {
-                let event = format!("{}:{}", pipeline, "deleted");
-                self.send(pipeline.to_string(), event, id_str).await
+            EntityActionMapAction::Delete { id, .. } => {
+                let room = id.clone();
+                let event = format!("{}:deleted", pipeline);
+                self.send(room, event, id).await
             }
         }
     }
 }
 
 #[async_trait]
-impl Routing<StoredGateCreated> for SocketIoTransport {
-    async fn send(&self, pipeline: &'static str, item: &StoredGateCreated) -> anyhow::Result<()> {
-        let room = item.id.clone();
-        self.send(room, pipeline.to_string(), item).await
-    }
-}
-
-#[async_trait]
-impl Routing<StoredGateExtensionAuthorized> for SocketIoTransport {
-    async fn send(
-        &self,
-        pipeline: &'static str,
-        item: &StoredGateExtensionAuthorized,
-    ) -> anyhow::Result<()> {
-        let room = item.id.clone();
-        self.send(room, pipeline.to_string(), item).await
-    }
-}
-
-#[async_trait]
-impl Routing<StoredGateExtensionRevoked> for SocketIoTransport {
-    async fn send(
-        &self,
-        pipeline: &'static str,
-        item: &StoredGateExtensionRevoked,
-    ) -> anyhow::Result<()> {
-        let room = item.id.clone();
-        self.send(room, pipeline.to_string(), item).await
-    }
-}
-
-#[async_trait]
-impl Routing<GateAction> for SocketIoTransport {
-    async fn send(&self, pipeline: &'static str, action: &GateAction) -> anyhow::Result<()> {
+impl Routing<EntityDockingAction> for SocketIoTransport {
+    async fn send(&self, pipeline: &'static str, action: &EntityDockingAction) -> anyhow::Result<()> {
         match action {
-            GateAction::Freeze(item) => {
-                let room = item.id.clone();
-                let event = format!("{}:{}", pipeline, "extension_frozen");
-                self.send(room, event, item).await
+            EntityDockingAction::Upsert { data, .. } => {
+                let room = data.entity_id.clone();
+                let event = format!("{}:updated", pipeline);
+                self.send(room, event, data).await
             }
-            GateAction::Upsert(item) => {
-                let room = item.id.clone();
-                let event = format!("{}:{}", pipeline, "updated");
-                self.send(room, event, item).await
-            }
-            GateAction::Delete(id_str) => {
-                let event = format!("{}:{}", pipeline, "deleted");
-                self.send(id_str.clone(), event, id_str).await
+            EntityDockingAction::Delete { id, .. } => {
+                let room = id.clone();
+                let event = format!("{}:deleted", pipeline);
+                self.send(room, event, id).await
             }
         }
     }
 }
 
 #[async_trait]
-impl Routing<StoredGateJumped> for SocketIoTransport {
-    async fn send(&self, pipeline: &'static str, item: &StoredGateJumped) -> anyhow::Result<()> {
-        let room = item.departure_id.clone();
-        _ = self.send(room, pipeline.to_string(), item).await;
-
-        let room = item.destination_id.clone();
-        self.send(room, pipeline.to_string(), item).await
-    }
-}
-
-#[async_trait]
-impl Routing<StoredGateLinked> for SocketIoTransport {
-    async fn send(&self, pipeline: &'static str, item: &StoredGateLinked) -> anyhow::Result<()> {
-        let room = item.departure_id.clone();
-        let _ = self.send(room, pipeline.to_string(), item).await;
-
-        let room = item.destination_id.clone();
-        self.send(room, pipeline.to_string(), item).await
-    }
-}
-
-#[async_trait]
-impl Routing<GatePermitAction> for SocketIoTransport {
-    async fn send(&self, pipeline: &'static str, action: &GatePermitAction) -> anyhow::Result<()> {
+impl Routing<EntityPolicyAction> for SocketIoTransport {
+    async fn send(&self, pipeline: &'static str, action: &EntityPolicyAction) -> anyhow::Result<()> {
         match action {
-            GatePermitAction::Upsert(item) => {
-                let room = item.character_id.clone();
-                let event = format!("{}:{}", pipeline, "updated");
-                self.send(room, event, item).await
+            EntityPolicyAction::Upsert { data, .. } => {
+                let room = data.entity_id.clone();
+                let event = format!("{}:updated", pipeline);
+                self.send(room, event, data).await
             }
-            GatePermitAction::Delete(id_str) => {
-                let event = format!("{}:{}", pipeline, "deleted");
-                self.send(id_str.clone(), event, id_str).await
+            EntityPolicyAction::Delete { id, .. } => {
+                let room = id.clone();
+                let event = format!("{}:deleted", pipeline);
+                self.send(room, event, id).await
             }
         }
     }
 }
 
 #[async_trait]
-impl Routing<StoredGatePermitIssued> for SocketIoTransport {
-    async fn send(
-        &self,
-        pipeline: &'static str,
-        item: &StoredGatePermitIssued,
-    ) -> anyhow::Result<()> {
-        let room = item.departure_id.clone();
-        _ = self.send(room, pipeline.to_string(), item).await;
-
-        let room = item.destination_id.clone();
-        _ = self.send(room, pipeline.to_string(), item).await;
-
-        let room = item.character_id.clone();
-        self.send(room, pipeline.to_string(), item).await
-    }
-}
-
-#[async_trait]
-impl Routing<StoredGateUnlinked> for SocketIoTransport {
-    async fn send(&self, pipeline: &'static str, item: &StoredGateUnlinked) -> anyhow::Result<()> {
-        let room = item.departure_id.clone();
-        _ = self.send(room, pipeline.to_string(), item).await;
-
-        let room = item.destination_id.clone();
-        self.send(room, pipeline.to_string(), item).await
-    }
-}
-
-// Network Nodes
-#[async_trait]
-impl Routing<StoredNetworkNodeCreated> for SocketIoTransport {
-    async fn send(
-        &self,
-        pipeline: &'static str,
-        item: &StoredNetworkNodeCreated,
-    ) -> anyhow::Result<()> {
-        let room = item.id.clone();
-        self.send(room, pipeline.to_string(), item).await
-    }
-}
-
-#[async_trait]
-impl Routing<NetworkNodeAction> for SocketIoTransport {
-    async fn send(&self, pipeline: &'static str, action: &NetworkNodeAction) -> anyhow::Result<()> {
+impl Routing<AccessCapAction> for SocketIoTransport {
+    async fn send(&self, pipeline: &'static str, action: &AccessCapAction) -> anyhow::Result<()> {
         match action {
-            NetworkNodeAction::Upsert(item) => {
-                let room = item.id.clone();
-                let event = format!("{}:{}", pipeline, "updated");
-                self.send(room, event, item).await
+            AccessCapAction::Upsert { data, .. } => {
+                let room = data.id.clone();
+                let event = format!("{}:updated", pipeline);
+                self.send(room, event, data).await
             }
-            NetworkNodeAction::Delete(id_str) => {
-                let event = format!("{}:{}", pipeline, "deleted");
-                self.send(id_str.clone(), event, id_str).await
+            AccessCapAction::Delete { id, .. } => {
+                let room = id.clone();
+                let event = format!("{}:deleted", pipeline);
+                self.send(room, event, id).await
             }
         }
     }
 }
 
-// Storage Units
 #[async_trait]
-impl Routing<StoredStorageUnitCreated> for SocketIoTransport {
-    async fn send(
-        &self,
-        pipeline: &'static str,
-        item: &StoredStorageUnitCreated,
-    ) -> anyhow::Result<()> {
-        let room = item.id.clone();
-        self.send(room, pipeline.to_string(), item).await
-    }
-}
-
-#[async_trait]
-impl Routing<StoredStorageUnitExtensionAuthorized> for SocketIoTransport {
-    async fn send(
-        &self,
-        pipeline: &'static str,
-        item: &StoredStorageUnitExtensionAuthorized,
-    ) -> anyhow::Result<()> {
-        let room = item.id.clone();
-        self.send(room, pipeline.to_string(), item).await
-    }
-}
-
-#[async_trait]
-impl Routing<StoredStorageUnitExtensionRevoked> for SocketIoTransport {
-    async fn send(
-        &self,
-        pipeline: &'static str,
-        item: &StoredStorageUnitExtensionRevoked,
-    ) -> anyhow::Result<()> {
-        let room = item.id.clone();
-        self.send(room, pipeline.to_string(), item).await
-    }
-}
-
-#[async_trait]
-impl Routing<StorageUnitAction> for SocketIoTransport {
-    async fn send(&self, pipeline: &'static str, action: &StorageUnitAction) -> anyhow::Result<()> {
+impl Routing<ManifestCapAction> for SocketIoTransport {
+    async fn send(&self, pipeline: &'static str, action: &ManifestCapAction) -> anyhow::Result<()> {
         match action {
-            StorageUnitAction::Freeze(item) => {
-                let room = item.id.clone();
-                let event = format!("{}:{}", pipeline, "extension_frozen");
-                self.send(room, event, item).await
+            ManifestCapAction::Upsert { data, .. } => {
+                let room = data.id.clone();
+                let event = format!("{}:updated", pipeline);
+                self.send(room, event, data).await
             }
-            StorageUnitAction::Upsert(item) => {
-                let room = item.id.clone();
-                let event = format!("{}:{}", pipeline, "updated");
-                self.send(room, event, item).await
-            }
-            StorageUnitAction::Delete(id_str) => {
-                let event = format!("{}:{}", pipeline, "deleted");
-                self.send(id_str.clone(), event, id_str).await
+            ManifestCapAction::Delete { id, .. } => {
+                let room = id.clone();
+                let event = format!("{}:deleted", pipeline);
+                self.send(room, event, id).await
             }
         }
     }
 }
 
-// Turrets
 #[async_trait]
-impl Routing<StoredTurretCreated> for SocketIoTransport {
-    async fn send(&self, pipeline: &'static str, item: &StoredTurretCreated) -> anyhow::Result<()> {
-        let room = item.id.clone();
-        self.send(room, pipeline.to_string(), item).await
-    }
-}
-
-#[async_trait]
-impl Routing<StoredTurretExtensionAuthorized> for SocketIoTransport {
-    async fn send(
-        &self,
-        pipeline: &'static str,
-        item: &StoredTurretExtensionAuthorized,
-    ) -> anyhow::Result<()> {
-        let room = item.id.clone();
-        self.send(room, pipeline.to_string(), item).await
-    }
-}
-
-#[async_trait]
-impl Routing<StoredTurretExtensionRevoked> for SocketIoTransport {
-    async fn send(
-        &self,
-        pipeline: &'static str,
-        item: &StoredTurretExtensionRevoked,
-    ) -> anyhow::Result<()> {
-        let room = item.id.clone();
-        self.send(room, pipeline.to_string(), item).await
-    }
-}
-
-#[async_trait]
-impl Routing<TurretAction> for SocketIoTransport {
-    async fn send(&self, pipeline: &'static str, action: &TurretAction) -> anyhow::Result<()> {
+impl Routing<CharacterIdentityAction> for SocketIoTransport {
+    async fn send(&self, pipeline: &'static str, action: &CharacterIdentityAction) -> anyhow::Result<()> {
         match action {
-            TurretAction::Freeze(item) => {
-                let room = item.id.clone();
-                let event = format!("{}:{}", pipeline, "extension_frozen");
-                self.send(room, event, item).await
+            CharacterIdentityAction::Upsert { data, .. } => {
+                let room = data.entity_id.clone();
+                let event = format!("{}:updated", pipeline);
+                self.send(room, event, data).await
             }
-            TurretAction::Upsert(item) => {
-                let room = item.id.clone();
-                let event = format!("{}:{}", pipeline, "updated");
-                self.send(room, event, item).await
-            }
-            TurretAction::Delete(id_str) => {
-                let event = format!("{}:{}", pipeline, "deleted");
-                self.send(id_str.clone(), event, id_str).await
+            CharacterIdentityAction::Delete { id, .. } => {
+                let room = id.clone();
+                let event = format!("{}:deleted", pipeline);
+                self.send(room, event, id).await
             }
         }
     }
 }
 
-// Characters
 #[async_trait]
-impl Routing<StoredCharacterCreated> for SocketIoTransport {
-    async fn send(
-        &self,
-        pipeline: &'static str,
-        item: &StoredCharacterCreated,
-    ) -> anyhow::Result<()> {
-        let room = item.owner_address.clone();
-        self.send(room, pipeline.to_string(), item).await
-    }
-}
-
-#[async_trait]
-impl Routing<CharacterAction> for SocketIoTransport {
-    async fn send(&self, pipeline: &'static str, action: &CharacterAction) -> anyhow::Result<()> {
+impl Routing<EntityMetadataAction> for SocketIoTransport {
+    async fn send(&self, pipeline: &'static str, action: &EntityMetadataAction) -> anyhow::Result<()> {
         match action {
-            CharacterAction::Upsert(item) => {
-                let room = item.id.clone();
-                let event = format!("{}:{}", pipeline, "updated");
-                self.send(room, event, item).await
+            EntityMetadataAction::Upsert { data, .. } => {
+                let room = data.entity_id.clone();
+                let event = format!("{}:updated", pipeline);
+                self.send(room, event, data).await
             }
-            CharacterAction::Delete(id_str) => {
-                let event = format!("{}:{}", pipeline, "deleted");
-                self.send(id_str.clone(), event, id_str).await
+            EntityMetadataAction::Delete { id, .. } => {
+                let room = id.clone();
+                let event = format!("{}:deleted", pipeline);
+                self.send(room, event, id).await
             }
         }
     }
 }
 
-// Killmails
+#[async_trait]
+impl Routing<PowerGridAction> for SocketIoTransport {
+    async fn send(&self, pipeline: &'static str, action: &PowerGridAction) -> anyhow::Result<()> {
+        match action {
+            PowerGridAction::Upsert { data, .. } => {
+                let room = data.entity_id.clone();
+                let event = format!("{}:updated", pipeline);
+                self.send(room, event, data).await
+            }
+            PowerGridAction::Delete { id, .. } => {
+                let room = id.clone();
+                let event = format!("{}:deleted", pipeline);
+                self.send(room, event, id).await
+            }
+        }
+    }
+}
+
+#[async_trait]
+impl Routing<FuelBayAction> for SocketIoTransport {
+    async fn send(&self, pipeline: &'static str, action: &FuelBayAction) -> anyhow::Result<()> {
+        match action {
+            FuelBayAction::Upsert { data, .. } => {
+                let room = data.entity_id.clone();
+                let event = format!("{}:updated", pipeline);
+                self.send(room, event, data).await
+            }
+            FuelBayAction::Delete { id, .. } => {
+                let room = id.clone();
+                let event = format!("{}:deleted", pipeline);
+                self.send(room, event, id).await
+            }
+        }
+    }
+}
+
+#[async_trait]
+impl Routing<GeneratorAction> for SocketIoTransport {
+    async fn send(&self, pipeline: &'static str, action: &GeneratorAction) -> anyhow::Result<()> {
+        match action {
+            GeneratorAction::Upsert { data, .. } => {
+                let room = data.entity_id.clone();
+                let event = format!("{}:updated", pipeline);
+                self.send(room, event, data).await
+            }
+            GeneratorAction::Delete { id, .. } => {
+                let room = id.clone();
+                let event = format!("{}:deleted", pipeline);
+                self.send(room, event, id).await
+            }
+        }
+    }
+}
+
+#[async_trait]
+impl Routing<GenericModuleAction> for SocketIoTransport {
+    async fn send(&self, pipeline: &'static str, action: &GenericModuleAction) -> anyhow::Result<()> {
+        match action {
+            GenericModuleAction::Upsert { data, .. } => {
+                let room = data.entity_id.clone();
+                let event = format!("{}:updated", pipeline);
+                self.send(room, event, data).await
+            }
+            GenericModuleAction::Delete { id, .. } => {
+                let room = id.clone();
+                let event = format!("{}:deleted", pipeline);
+                self.send(room, event, id).await
+            }
+        }
+    }
+}
+
+#[async_trait]
+impl Routing<EveTreasuryAction> for SocketIoTransport {
+    async fn send(&self, pipeline: &'static str, action: &EveTreasuryAction) -> anyhow::Result<()> {
+        match action {
+            EveTreasuryAction::Upsert { data, .. } => {
+                let room = pipeline.to_string();
+                let event = format!("{}:updated", pipeline);
+                self.send(room, event, data).await
+            }
+            EveTreasuryAction::Delete { id, .. } => {
+                let room = pipeline.to_string();
+                let event = format!("{}:deleted", pipeline);
+                self.send(room, event, id).await
+            }
+        }
+    }
+}
+
+#[async_trait]
+impl Routing<EveCurrencyAction> for SocketIoTransport {
+    async fn send(&self, pipeline: &'static str, action: &EveCurrencyAction) -> anyhow::Result<()> {
+        match action {
+            EveCurrencyAction::Upsert { data, .. } => {
+                let room = pipeline.to_string();
+                let event = format!("{}:updated", pipeline);
+                self.send(room, event, data).await
+            }
+            EveCurrencyAction::Delete { id, .. } => {
+                let room = pipeline.to_string();
+                let event = format!("{}:deleted", pipeline);
+                self.send(room, event, id).await
+            }
+        }
+    }
+}
+
+#[async_trait]
+impl Routing<EveCoinAction> for SocketIoTransport {
+    async fn send(&self, pipeline: &'static str, action: &EveCoinAction) -> anyhow::Result<()> {
+        match action {
+            EveCoinAction::Upsert { data, .. } => {
+                let room = data.owner_address.clone();
+                let event = format!("{}:updated", pipeline);
+                self.send(room, event, data).await
+            }
+            EveCoinAction::Delete { id, .. } => {
+                let room = id.clone();
+                let event = format!("{}:deleted", pipeline);
+                self.send(room, event, id).await
+            }
+        }
+    }
+}
+
+#[async_trait]
+impl Routing<ManifestAction> for SocketIoTransport {
+    async fn send(&self, pipeline: &'static str, action: &ManifestAction) -> anyhow::Result<()> {
+        match action {
+            ManifestAction::Register(_) => Ok(()),
+            ManifestAction::UpsertManifest { data, .. } => {
+                let event = format!("{}:updated", pipeline);
+                self.send(data.id.clone(), event, data).await
+            }
+            ManifestAction::DeleteManifest { id, .. } => {
+                let event = format!("{}:deleted", pipeline);
+                self.send(id.clone(), event, id).await
+            }
+            ManifestAction::UpsertCharacter { data, .. } => {
+                let event = format!("{}:character_added", pipeline);
+                self.send(data.manifest_id.clone(), event, data).await
+            }
+            ManifestAction::DeleteCharacter { id, .. } => {
+                let event = format!("{}:character_deleted", pipeline);
+                self.send(id.clone(), event, id).await
+            }
+        }
+    }
+}
+
+#[async_trait]
+impl Routing<AdminAclAction> for SocketIoTransport {
+    async fn send(&self, pipeline: &'static str, action: &AdminAclAction) -> anyhow::Result<()> {
+        match action {
+            AdminAclAction::Register(_) => Ok(()),
+            AdminAclAction::Upsert { data, .. } => {
+                let event = format!("{}:updated", pipeline);
+                self.send(pipeline.to_string(), event, data).await
+            }
+            AdminAclAction::Delete { id, .. } => {
+                let event = format!("{}:deleted", pipeline);
+                self.send(pipeline.to_string(), event, id).await
+            }
+        }
+    }
+}
+
+#[async_trait]
+impl Routing<CreationLayoutAction> for SocketIoTransport {
+    async fn send(
+        &self,
+        pipeline: &'static str,
+        action: &CreationLayoutAction,
+    ) -> anyhow::Result<()> {
+        match action {
+            CreationLayoutAction::Register(_) => Ok(()),
+            CreationLayoutAction::UpsertLayout { data, .. } => {
+                let event = format!("{}:updated", pipeline);
+                self.send(data.entity_id.clone(), event, data).await
+            }
+            CreationLayoutAction::DeleteLayout { id, .. } => {
+                let event = format!("{}:deleted", pipeline);
+                self.send(id.clone(), event, id).await
+            }
+            CreationLayoutAction::UpsertSection { data, .. } => {
+                let event = format!("{}:section_updated", pipeline);
+                self.send(data.entity_id.clone(), event, data).await
+            }
+            CreationLayoutAction::DeleteSection { id, .. } => {
+                let event = format!("{}:section_deleted", pipeline);
+                self.send(id.clone(), event, id).await
+            }
+            CreationLayoutAction::UpsertModule { data, .. } => {
+                let event = format!("{}:module_updated", pipeline);
+                self.send(data.entity_id.clone(), event, data).await
+            }
+            CreationLayoutAction::DeleteModule { id, .. } => {
+                let event = format!("{}:module_deleted", pipeline);
+                self.send(id.clone(), event, id).await
+            }
+        }
+    }
+}
+
+#[async_trait]
+impl Routing<InventoryAction> for SocketIoTransport {
+    async fn send(&self, pipeline: &'static str, action: &InventoryAction) -> anyhow::Result<()> {
+        match action {
+            InventoryAction::Register(_) => Ok(()),
+            InventoryAction::UpsertInventory { data, .. } => {
+                let event = format!("{}:updated", pipeline);
+                self.send(data.entity_id.clone(), event, data).await
+            }
+            InventoryAction::DeleteInventory { id, .. } => {
+                let event = format!("{}:deleted", pipeline);
+                self.send(id.clone(), event, id).await
+            }
+            InventoryAction::UpsertBalance { data, .. } => {
+                let event = format!("{}:balance_updated", pipeline);
+                self.send(data.table_id.clone(), event, data).await
+            }
+            InventoryAction::DeleteBalance { id, .. } => {
+                let event = format!("{}:balance_deleted", pipeline);
+                self.send(id.clone(), event, id).await
+            }
+        }
+    }
+}
+
+#[async_trait]
+impl Routing<StoredVariant> for SocketIoTransport {
+    async fn send(&self, pipeline: &'static str, item: &StoredVariant) -> anyhow::Result<()> {
+        let room = pipeline.to_string();
+        let event = format!("{}:{}", pipeline, "updated");
+        self.send(room, event, item).await
+    }
+}
+
 #[async_trait]
 impl Routing<StoredKillmail> for SocketIoTransport {
     async fn send(&self, pipeline: &'static str, item: &StoredKillmail) -> anyhow::Result<()> {
+        let room = pipeline.to_string();
         let event = format!("{}:{}", pipeline, "updated");
-        self.send(pipeline.to_string(), event, item).await
-    }
-}
-
-// Energy
-#[async_trait]
-impl Routing<EnergyConfigAction> for SocketIoTransport {
-    async fn send(
-        &self,
-        pipeline: &'static str,
-        action: &EnergyConfigAction,
-    ) -> anyhow::Result<()> {
-        match action {
-            EnergyConfigAction::Register(_table) => Ok(()),
-            EnergyConfigAction::Upsert(item) => {
-                let event = format!("{}:{}", pipeline, "updated");
-                self.send(pipeline.to_string(), event, item).await
-            }
-            EnergyConfigAction::Delete(id_str) => {
-                let event = format!("{}:{}", pipeline, "deleted");
-                self.send(pipeline.to_string(), event, id_str).await
-            }
-        }
+        self.send(room, event, item).await
     }
 }
 
 #[async_trait]
-impl Routing<StoredEnergyProductionStarted> for SocketIoTransport {
-    async fn send(
-        &self,
-        pipeline: &'static str,
-        item: &StoredEnergyProductionStarted,
-    ) -> anyhow::Result<()> {
-        let room = item.id.clone();
-        self.send(room, pipeline.to_string(), item).await
+impl Routing<StoredEveCoinFlow> for SocketIoTransport {
+    async fn send(&self, pipeline: &'static str, item: &StoredEveCoinFlow) -> anyhow::Result<()> {
+        let room = item.owner_address.clone();
+        let event = pipeline.to_string();
+        self.send(room, event, item).await
     }
 }
 
 #[async_trait]
-impl Routing<StoredEnergyProductionStopped> for SocketIoTransport {
-    async fn send(
-        &self,
-        pipeline: &'static str,
-        item: &StoredEnergyProductionStopped,
-    ) -> anyhow::Result<()> {
-        let room = item.id.clone();
-        self.send(room, pipeline.to_string(), item).await
+impl Routing<StoredEntityCreated> for SocketIoTransport {
+    async fn send(&self, pipeline: &'static str, item: &StoredEntityCreated) -> anyhow::Result<()> {
+        let room = item.entity_id.clone();
+        let event = pipeline.to_string();
+        self.send(room, event, item).await
     }
 }
 
 #[async_trait]
-impl Routing<StoredEnergyReleased> for SocketIoTransport {
-    async fn send(
-        &self,
-        pipeline: &'static str,
-        item: &StoredEnergyReleased,
-    ) -> anyhow::Result<()> {
-        let room = item.id.clone();
-        self.send(room, pipeline.to_string(), item).await
+impl Routing<StoredEntityDeleted> for SocketIoTransport {
+    async fn send(&self, pipeline: &'static str, item: &StoredEntityDeleted) -> anyhow::Result<()> {
+        let room = item.entity_id.clone();
+        let event = pipeline.to_string();
+        self.send(room, event, item).await
     }
 }
 
 #[async_trait]
-impl Routing<StoredEnergyReserved> for SocketIoTransport {
-    async fn send(
-        &self,
-        pipeline: &'static str,
-        item: &StoredEnergyReserved,
-    ) -> anyhow::Result<()> {
-        let room = item.id.clone();
-        self.send(room, pipeline.to_string(), item).await
-    }
-}
-
-// Fuel
-#[async_trait]
-impl Routing<StoredFuelBurningStarted> for SocketIoTransport {
-    async fn send(
-        &self,
-        pipeline: &'static str,
-        item: &StoredFuelBurningStarted,
-    ) -> anyhow::Result<()> {
-        let room = item.id.clone();
-        self.send(room, pipeline.to_string(), item).await
+impl Routing<StoredAccessCapCreated> for SocketIoTransport {
+    async fn send(&self, pipeline: &'static str, item: &StoredAccessCapCreated) -> anyhow::Result<()> {
+        let room = item.cap_id.clone();
+        let event = pipeline.to_string();
+        self.send(room, event, item).await
     }
 }
 
 #[async_trait]
-impl Routing<StoredFuelBurningStopped> for SocketIoTransport {
-    async fn send(
-        &self,
-        pipeline: &'static str,
-        item: &StoredFuelBurningStopped,
-    ) -> anyhow::Result<()> {
-        let room = item.id.clone();
-        self.send(room, pipeline.to_string(), item).await
+impl Routing<StoredAccessCapDestroyed> for SocketIoTransport {
+    async fn send(&self, pipeline: &'static str, item: &StoredAccessCapDestroyed) -> anyhow::Result<()> {
+        let room = item.cap_id.clone();
+        let event = pipeline.to_string();
+        self.send(room, event, item).await
     }
 }
 
 #[async_trait]
-impl Routing<StoredFuelBurningUpdated> for SocketIoTransport {
-    async fn send(
-        &self,
-        pipeline: &'static str,
-        item: &StoredFuelBurningUpdated,
-    ) -> anyhow::Result<()> {
-        let room = item.id.clone();
-        self.send(room, pipeline.to_string(), item).await
+impl Routing<StoredAccessOpenChanged> for SocketIoTransport {
+    async fn send(&self, pipeline: &'static str, item: &StoredAccessOpenChanged) -> anyhow::Result<()> {
+        let room = item.entity_id.clone();
+        let event = pipeline.to_string();
+        self.send(room, event, item).await
     }
 }
 
 #[async_trait]
-impl Routing<FuelConfigAction> for SocketIoTransport {
-    async fn send(&self, pipeline: &'static str, action: &FuelConfigAction) -> anyhow::Result<()> {
-        match action {
-            FuelConfigAction::Register(_table) => Ok(()),
-            FuelConfigAction::Upsert(item) => {
-                let event = format!("{}:{}", pipeline, "updated");
-                self.send(pipeline.to_string(), event, item).await
-            }
-            FuelConfigAction::Delete(id_str) => {
-                let event = format!("{}:{}", pipeline, "deleted");
-                self.send(pipeline.to_string(), event, id_str).await
-            }
-        }
+impl Routing<StoredAccessManifestAttached> for SocketIoTransport {
+    async fn send(&self, pipeline: &'static str, item: &StoredAccessManifestAttached) -> anyhow::Result<()> {
+        let room = item.entity_id.clone();
+        let event = pipeline.to_string();
+        self.send(room, event, item).await
     }
 }
 
 #[async_trait]
-impl Routing<StoredFuelDeleted> for SocketIoTransport {
-    async fn send(&self, pipeline: &'static str, item: &StoredFuelDeleted) -> anyhow::Result<()> {
-        let room = item.id.clone();
-        self.send(room, pipeline.to_string(), item).await
+impl Routing<StoredAccessManifestDetached> for SocketIoTransport {
+    async fn send(&self, pipeline: &'static str, item: &StoredAccessManifestDetached) -> anyhow::Result<()> {
+        let room = item.entity_id.clone();
+        let event = pipeline.to_string();
+        self.send(room, event, item).await
     }
 }
 
 #[async_trait]
-impl Routing<StoredFuelDeposited> for SocketIoTransport {
-    async fn send(&self, pipeline: &'static str, item: &StoredFuelDeposited) -> anyhow::Result<()> {
-        let room = item.id.clone();
-        self.send(room, pipeline.to_string(), item).await
+impl Routing<StoredAccessStatusChanged> for SocketIoTransport {
+    async fn send(&self, pipeline: &'static str, item: &StoredAccessStatusChanged) -> anyhow::Result<()> {
+        let room = item.entity_id.clone();
+        let event = pipeline.to_string();
+        self.send(room, event, item).await
     }
 }
 
 #[async_trait]
-impl Routing<StoredFuelEfficiencyRemoved> for SocketIoTransport {
-    async fn send(
-        &self,
-        pipeline: &'static str,
-        item: &StoredFuelEfficiencyRemoved,
-    ) -> anyhow::Result<()> {
-        let event = format!("{}:{}", pipeline, "deleted");
-        self.send(pipeline.to_string(), event, item).await
+impl Routing<StoredAccessRuleChanged> for SocketIoTransport {
+    async fn send(&self, pipeline: &'static str, item: &StoredAccessRuleChanged) -> anyhow::Result<()> {
+        let room = item.entity_id.clone();
+        let event = pipeline.to_string();
+        self.send(room, event, item).await
     }
 }
 
 #[async_trait]
-impl Routing<StoredFuelEfficiencySet> for SocketIoTransport {
-    async fn send(
-        &self,
-        pipeline: &'static str,
-        item: &StoredFuelEfficiencySet,
-    ) -> anyhow::Result<()> {
-        let event = format!("{}:{}", pipeline, "updated");
-        self.send(pipeline.to_string(), event, item).await
+impl Routing<StoredManifestCreated> for SocketIoTransport {
+    async fn send(&self, pipeline: &'static str, item: &StoredManifestCreated) -> anyhow::Result<()> {
+        let room = item.manifest_id.clone();
+        let event = pipeline.to_string();
+        self.send(room, event, item).await
+    }
+}
+
+#[async_trait]
+impl Routing<StoredManifestRenamed> for SocketIoTransport {
+    async fn send(&self, pipeline: &'static str, item: &StoredManifestRenamed) -> anyhow::Result<()> {
+        let room = item.manifest_id.clone();
+        let event = pipeline.to_string();
+        self.send(room, event, item).await
+    }
+}
+
+#[async_trait]
+impl Routing<StoredManifestCharactersAdded> for SocketIoTransport {
+    async fn send(&self, pipeline: &'static str, item: &StoredManifestCharactersAdded) -> anyhow::Result<()> {
+        let room = item.manifest_id.clone();
+        let event = pipeline.to_string();
+        self.send(room, event, item).await
+    }
+}
+
+#[async_trait]
+impl Routing<StoredManifestCharactersRemoved> for SocketIoTransport {
+    async fn send(&self, pipeline: &'static str, item: &StoredManifestCharactersRemoved) -> anyhow::Result<()> {
+        let room = item.manifest_id.clone();
+        let event = pipeline.to_string();
+        self.send(room, event, item).await
+    }
+}
+
+#[async_trait]
+impl Routing<StoredManifestDeleted> for SocketIoTransport {
+    async fn send(&self, pipeline: &'static str, item: &StoredManifestDeleted) -> anyhow::Result<()> {
+        let room = item.manifest_id.clone();
+        let event = pipeline.to_string();
+        self.send(room, event, item).await
+    }
+}
+
+#[async_trait]
+impl Routing<StoredCharacterCreated> for SocketIoTransport {
+    async fn send(&self, pipeline: &'static str, item: &StoredCharacterCreated) -> anyhow::Result<()> {
+        let room = item.owner_address.clone();
+        let event = pipeline.to_string();
+        self.send(room, event, item).await
+    }
+}
+
+#[async_trait]
+impl Routing<StoredCharacterUpdated> for SocketIoTransport {
+    async fn send(&self, pipeline: &'static str, item: &StoredCharacterUpdated) -> anyhow::Result<()> {
+        let room = item.character_id.clone();
+        let event = pipeline.to_string();
+        self.send(room, event, item).await
+    }
+}
+
+#[async_trait]
+impl Routing<StoredMetadataChanged> for SocketIoTransport {
+    async fn send(&self, pipeline: &'static str, item: &StoredMetadataChanged) -> anyhow::Result<()> {
+        let room = item.entity_id.clone();
+        let event = pipeline.to_string();
+        self.send(room, event, item).await
+    }
+}
+
+#[async_trait]
+impl Routing<StoredLayoutSectionAdded> for SocketIoTransport {
+    async fn send(&self, pipeline: &'static str, item: &StoredLayoutSectionAdded) -> anyhow::Result<()> {
+        let room = item.entity_id.clone();
+        let event = pipeline.to_string();
+        self.send(room, event, item).await
+    }
+}
+
+#[async_trait]
+impl Routing<StoredLayoutSectionRemoved> for SocketIoTransport {
+    async fn send(&self, pipeline: &'static str, item: &StoredLayoutSectionRemoved) -> anyhow::Result<()> {
+        let room = item.entity_id.clone();
+        let event = pipeline.to_string();
+        self.send(room, event, item).await
+    }
+}
+
+#[async_trait]
+impl Routing<StoredLayoutUninstalled> for SocketIoTransport {
+    async fn send(&self, pipeline: &'static str, item: &StoredLayoutUninstalled) -> anyhow::Result<()> {
+        let room = item.entity_id.clone();
+        let event = pipeline.to_string();
+        self.send(room, event, item).await
+    }
+}
+
+#[async_trait]
+impl Routing<StoredLayoutModuleAdded> for SocketIoTransport {
+    async fn send(&self, pipeline: &'static str, item: &StoredLayoutModuleAdded) -> anyhow::Result<()> {
+        let room = item.entity_id.clone();
+        let event = pipeline.to_string();
+        self.send(room, event, item).await
+    }
+}
+
+#[async_trait]
+impl Routing<StoredLayoutModuleRemoved> for SocketIoTransport {
+    async fn send(&self, pipeline: &'static str, item: &StoredLayoutModuleRemoved) -> anyhow::Result<()> {
+        let room = item.entity_id.clone();
+        let event = pipeline.to_string();
+        self.send(room, event, item).await
+    }
+}
+
+#[async_trait]
+impl Routing<StoredLayoutModuleSectionMigrated> for SocketIoTransport {
+    async fn send(&self, pipeline: &'static str, item: &StoredLayoutModuleSectionMigrated) -> anyhow::Result<()> {
+        let room = item.entity_id.clone();
+        let event = pipeline.to_string();
+        self.send(room, event, item).await
+    }
+}
+
+#[async_trait]
+impl Routing<StoredVariantRegistered> for SocketIoTransport {
+    async fn send(&self, pipeline: &'static str, item: &StoredVariantRegistered) -> anyhow::Result<()> {
+        let room = "variants".to_string();
+        let event = pipeline.to_string();
+        self.send(room, event, item).await
+    }
+}
+
+#[async_trait]
+impl Routing<StoredPowerGridInstalled> for SocketIoTransport {
+    async fn send(&self, pipeline: &'static str, item: &StoredPowerGridInstalled) -> anyhow::Result<()> {
+        let room = item.entity_id.clone();
+        let event = pipeline.to_string();
+        self.send(room, event, item).await
+    }
+}
+
+#[async_trait]
+impl Routing<StoredPowerGridUninstalled> for SocketIoTransport {
+    async fn send(&self, pipeline: &'static str, item: &StoredPowerGridUninstalled) -> anyhow::Result<()> {
+        let room = item.entity_id.clone();
+        let event = pipeline.to_string();
+        self.send(room, event, item).await
+    }
+}
+
+#[async_trait]
+impl Routing<StoredPowerToggled> for SocketIoTransport {
+    async fn send(&self, pipeline: &'static str, item: &StoredPowerToggled) -> anyhow::Result<()> {
+        let room = item.entity_id.clone();
+        let event = pipeline.to_string();
+        self.send(room, event, item).await
+    }
+}
+
+#[async_trait]
+impl Routing<StoredPowerDrawChanged> for SocketIoTransport {
+    async fn send(&self, pipeline: &'static str, item: &StoredPowerDrawChanged) -> anyhow::Result<()> {
+        let room = item.entity_id.clone();
+        let event = pipeline.to_string();
+        self.send(room, event, item).await
+    }
+}
+
+#[async_trait]
+impl Routing<StoredFuelBayInstalled> for SocketIoTransport {
+    async fn send(&self, pipeline: &'static str, item: &StoredFuelBayInstalled) -> anyhow::Result<()> {
+        let room = item.entity_id.clone();
+        let event = pipeline.to_string();
+        self.send(room, event, item).await
+    }
+}
+
+#[async_trait]
+impl Routing<StoredFuelBayUninstalled> for SocketIoTransport {
+    async fn send(&self, pipeline: &'static str, item: &StoredFuelBayUninstalled) -> anyhow::Result<()> {
+        let room = item.entity_id.clone();
+        let event = pipeline.to_string();
+        self.send(room, event, item).await
+    }
+}
+
+#[async_trait]
+impl Routing<StoredGeneratorInstalled> for SocketIoTransport {
+    async fn send(&self, pipeline: &'static str, item: &StoredGeneratorInstalled) -> anyhow::Result<()> {
+        let room = item.entity_id.clone();
+        let event = pipeline.to_string();
+        self.send(room, event, item).await
+    }
+}
+
+#[async_trait]
+impl Routing<StoredGeneratorUninstalled> for SocketIoTransport {
+    async fn send(&self, pipeline: &'static str, item: &StoredGeneratorUninstalled) -> anyhow::Result<()> {
+        let room = item.entity_id.clone();
+        let event = pipeline.to_string();
+        self.send(room, event, item).await
+    }
+}
+
+#[async_trait]
+impl Routing<StoredFuelBayAttached> for SocketIoTransport {
+    async fn send(&self, pipeline: &'static str, item: &StoredFuelBayAttached) -> anyhow::Result<()> {
+        let room = item.entity_id.clone();
+        let event = pipeline.to_string();
+        self.send(room, event, item).await
+    }
+}
+
+#[async_trait]
+impl Routing<StoredFuelBayDetached> for SocketIoTransport {
+    async fn send(&self, pipeline: &'static str, item: &StoredFuelBayDetached) -> anyhow::Result<()> {
+        let room = item.entity_id.clone();
+        let event = pipeline.to_string();
+        self.send(room, event, item).await
+    }
+}
+
+#[async_trait]
+impl Routing<StoredFuelLoadDestroyed> for SocketIoTransport {
+    async fn send(&self, pipeline: &'static str, item: &StoredFuelLoadDestroyed) -> anyhow::Result<()> {
+        let room = item.entity_id.clone();
+        let event = pipeline.to_string();
+        self.send(room, event, item).await
+    }
+}
+
+#[async_trait]
+impl Routing<StoredFuelBayToggled> for SocketIoTransport {
+    async fn send(&self, pipeline: &'static str, item: &StoredFuelBayToggled) -> anyhow::Result<()> {
+        let room = item.entity_id.clone();
+        let event = pipeline.to_string();
+        self.send(room, event, item).await
     }
 }
 
 #[async_trait]
 impl Routing<StoredFuelWithdrawn> for SocketIoTransport {
     async fn send(&self, pipeline: &'static str, item: &StoredFuelWithdrawn) -> anyhow::Result<()> {
-        let room = item.id.clone();
-        self.send(room, pipeline.to_string(), item).await
-    }
-}
-
-// Inventories
-#[async_trait]
-impl Routing<InventoryAction> for SocketIoTransport {
-    async fn send(&self, pipeline: &'static str, action: &InventoryAction) -> anyhow::Result<()> {
-        match action {
-            InventoryAction::Upsert(item) => {
-                let room = item.id.clone();
-                let event = format!("{}:{}", pipeline, "updated");
-                self.send(room, event, item).await
-            }
-            InventoryAction::Delete(id_str) => {
-                let event = format!("{}:{}", pipeline, "deleted");
-                self.send(id_str.clone(), event, id_str).await
-            }
-        }
+        let room = item.entity_id.clone();
+        let event = pipeline.to_string();
+        self.send(room, event, item).await
     }
 }
 
 #[async_trait]
-impl Routing<StoredItemBurned> for SocketIoTransport {
-    async fn send(&self, pipeline: &'static str, item: &StoredItemBurned) -> anyhow::Result<()> {
-        let room = item.assembly_id.clone();
-        self.send(room, pipeline.to_string(), item).await
+impl Routing<StoredFuelSiphoned> for SocketIoTransport {
+    async fn send(&self, pipeline: &'static str, item: &StoredFuelSiphoned) -> anyhow::Result<()> {
+        let room = item.entity_id.clone();
+        let event = pipeline.to_string();
+        self.send(room, event, item).await
     }
 }
 
 #[async_trait]
-impl Routing<StoredItemDeposited> for SocketIoTransport {
-    async fn send(&self, pipeline: &'static str, item: &StoredItemDeposited) -> anyhow::Result<()> {
-        let room = item.assembly_id.clone();
-        self.send(room, pipeline.to_string(), item).await
+impl Routing<StoredFuelAdded> for SocketIoTransport {
+    async fn send(&self, pipeline: &'static str, item: &StoredFuelAdded) -> anyhow::Result<()> {
+        let room = item.entity_id.clone();
+        let event = pipeline.to_string();
+        self.send(room, event, item).await
     }
 }
 
 #[async_trait]
-impl Routing<StoredItemDestroyed> for SocketIoTransport {
-    async fn send(&self, pipeline: &'static str, item: &StoredItemDestroyed) -> anyhow::Result<()> {
-        let room = item.assembly_id.clone();
-        self.send(room, pipeline.to_string(), item).await
+impl Routing<StoredGeneratorConnected> for SocketIoTransport {
+    async fn send(&self, pipeline: &'static str, item: &StoredGeneratorConnected) -> anyhow::Result<()> {
+        let room = item.entity_id.clone();
+        let event = pipeline.to_string();
+        self.send(room, event, item).await
     }
 }
 
 #[async_trait]
-impl Routing<ItemAction> for SocketIoTransport {
-    async fn send(&self, pipeline: &'static str, action: &ItemAction) -> anyhow::Result<()> {
-        match action {
-            ItemAction::Upsert(item) => {
-                let room = item.id.clone();
-                let event = format!("{}:{}", pipeline, "updated");
-                self.send(room, event, item).await
-            }
-            ItemAction::Delete(id_str) => {
-                let event = format!("{}:{}", pipeline, "deleted");
-                self.send(id_str.clone(), event, id_str).await
-            }
-        }
+impl Routing<StoredGeneratorDisconnected> for SocketIoTransport {
+    async fn send(&self, pipeline: &'static str, item: &StoredGeneratorDisconnected) -> anyhow::Result<()> {
+        let room = item.entity_id.clone();
+        let event = pipeline.to_string();
+        self.send(room, event, item).await
+    }
+}
+
+#[async_trait]
+impl Routing<StoredGeneratorToggled> for SocketIoTransport {
+    async fn send(&self, pipeline: &'static str, item: &StoredGeneratorToggled) -> anyhow::Result<()> {
+        let room = item.entity_id.clone();
+        let event = pipeline.to_string();
+        self.send(room, event, item).await
+    }
+}
+
+#[async_trait]
+impl Routing<StoredGeneratorOutputChanged> for SocketIoTransport {
+    async fn send(&self, pipeline: &'static str, item: &StoredGeneratorOutputChanged) -> anyhow::Result<()> {
+        let room = item.entity_id.clone();
+        let event = pipeline.to_string();
+        self.send(room, event, item).await
+    }
+}
+
+#[async_trait]
+impl Routing<StoredGeneratorFuelTypeChanged> for SocketIoTransport {
+    async fn send(&self, pipeline: &'static str, item: &StoredGeneratorFuelTypeChanged) -> anyhow::Result<()> {
+        let room = item.entity_id.clone();
+        let event = pipeline.to_string();
+        self.send(room, event, item).await
+    }
+}
+
+#[async_trait]
+impl Routing<StoredModuleConnected> for SocketIoTransport {
+    async fn send(&self, pipeline: &'static str, item: &StoredModuleConnected) -> anyhow::Result<()> {
+        let room = item.entity_id.clone();
+        let event = pipeline.to_string();
+        self.send(room, event, item).await
+    }
+}
+
+#[async_trait]
+impl Routing<StoredModuleDisconnected> for SocketIoTransport {
+    async fn send(&self, pipeline: &'static str, item: &StoredModuleDisconnected) -> anyhow::Result<()> {
+        let room = item.entity_id.clone();
+        let event = pipeline.to_string();
+        self.send(room, event, item).await
+    }
+}
+
+#[async_trait]
+impl Routing<StoredModulePriorityChanged> for SocketIoTransport {
+    async fn send(&self, pipeline: &'static str, item: &StoredModulePriorityChanged) -> anyhow::Result<()> {
+        let room = item.entity_id.clone();
+        let event = pipeline.to_string();
+        self.send(room, event, item).await
+    }
+}
+
+#[async_trait]
+impl Routing<StoredModulePowerSpecChanged> for SocketIoTransport {
+    async fn send(&self, pipeline: &'static str, item: &StoredModulePowerSpecChanged) -> anyhow::Result<()> {
+        let room = item.entity_id.clone();
+        let event = pipeline.to_string();
+        self.send(room, event, item).await
+    }
+}
+
+#[async_trait]
+impl Routing<StoredModuleDesiredStateChanged> for SocketIoTransport {
+    async fn send(&self, pipeline: &'static str, item: &StoredModuleDesiredStateChanged) -> anyhow::Result<()> {
+        let room = item.entity_id.clone();
+        let event = pipeline.to_string();
+        self.send(room, event, item).await
+    }
+}
+
+#[async_trait]
+impl Routing<StoredInventoryInstalled> for SocketIoTransport {
+    async fn send(&self, pipeline: &'static str, item: &StoredInventoryInstalled) -> anyhow::Result<()> {
+        let room = item.entity_id.clone();
+        let event = pipeline.to_string();
+        self.send(room, event, item).await
+    }
+}
+
+#[async_trait]
+impl Routing<StoredInventoryUninstalled> for SocketIoTransport {
+    async fn send(&self, pipeline: &'static str, item: &StoredInventoryUninstalled) -> anyhow::Result<()> {
+        let room = item.entity_id.clone();
+        let event = pipeline.to_string();
+        self.send(room, event, item).await
+    }
+}
+
+#[async_trait]
+impl Routing<StoredFuelItemDeposited> for SocketIoTransport {
+    async fn send(&self, pipeline: &'static str, item: &StoredFuelItemDeposited) -> anyhow::Result<()> {
+        let room = item.entity_id.clone();
+        let event = pipeline.to_string();
+        self.send(room, event, item).await
     }
 }
 
 #[async_trait]
 impl Routing<StoredItemMinted> for SocketIoTransport {
     async fn send(&self, pipeline: &'static str, item: &StoredItemMinted) -> anyhow::Result<()> {
-        let room = item.assembly_id.clone();
-        self.send(room, pipeline.to_string(), item).await
+        let room = item.entity_id.clone();
+        let event = pipeline.to_string();
+        self.send(room, event, item).await
+    }
+}
+
+#[async_trait]
+impl Routing<StoredItemBurned> for SocketIoTransport {
+    async fn send(&self, pipeline: &'static str, item: &StoredItemBurned) -> anyhow::Result<()> {
+        let room = item.entity_id.clone();
+        let event = pipeline.to_string();
+        self.send(room, event, item).await
+    }
+}
+
+#[async_trait]
+impl Routing<StoredItemDeposited> for SocketIoTransport {
+    async fn send(&self, pipeline: &'static str, item: &StoredItemDeposited) -> anyhow::Result<()> {
+        let room = item.entity_id.clone();
+        let event = pipeline.to_string();
+        self.send(room, event, item).await
+    }
+}
+
+#[async_trait]
+impl Routing<StoredItemsDeposited> for SocketIoTransport {
+    async fn send(&self, pipeline: &'static str, item: &StoredItemsDeposited) -> anyhow::Result<()> {
+        let room = item.entity_id.clone();
+        let event = pipeline.to_string();
+        self.send(room, event, item).await
     }
 }
 
 #[async_trait]
 impl Routing<StoredItemWithdrawn> for SocketIoTransport {
     async fn send(&self, pipeline: &'static str, item: &StoredItemWithdrawn) -> anyhow::Result<()> {
-        let room = item.assembly_id.clone();
-        self.send(room, pipeline.to_string(), item).await
+        let room = item.entity_id.clone();
+        let event = pipeline.to_string();
+        self.send(room, event, item).await
     }
 }
 
-// Locations
 #[async_trait]
-impl Routing<StoredLocationRevealed> for SocketIoTransport {
+impl Routing<StoredItemsWithdrawn> for SocketIoTransport {
+    async fn send(&self, pipeline: &'static str, item: &StoredItemsWithdrawn) -> anyhow::Result<()> {
+        let room = item.entity_id.clone();
+        let event = pipeline.to_string();
+        self.send(room, event, item).await
+    }
+}
+
+#[async_trait]
+impl Routing<StoredItemsDestroyed> for SocketIoTransport {
+    async fn send(&self, pipeline: &'static str, item: &StoredItemsDestroyed) -> anyhow::Result<()> {
+        let room = item.entity_id.clone();
+        let event = pipeline.to_string();
+        self.send(room, event, item).await
+    }
+}
+
+#[async_trait]
+impl Routing<StoredInventoryMigrated> for SocketIoTransport {
     async fn send(
         &self,
         pipeline: &'static str,
-        item: &StoredLocationRevealed,
+        item: &StoredInventoryMigrated,
     ) -> anyhow::Result<()> {
-        let room = item.id.clone();
-        self.send(room, pipeline.to_string(), item).await
-    }
-}
+        let _ = self
+            .send(item.from_entity_id.clone(), pipeline.to_string(), item)
+            .await;
 
-// Status
-#[async_trait]
-impl Routing<StoredStatusChanged> for SocketIoTransport {
-    async fn send(&self, pipeline: &'static str, item: &StoredStatusChanged) -> anyhow::Result<()> {
-        let room = item.id.clone();
-        self.send(room, pipeline.to_string(), item).await
-    }
-}
-
-// Rifts
-#[async_trait]
-impl Routing<RiftAction> for SocketIoTransport {
-    async fn send(&self, pipeline: &'static str, action: &RiftAction) -> anyhow::Result<()> {
-        match action {
-            RiftAction::Upsert(item) => {
-                let room = item.id.clone();
-                let event = format!("{}:{}", pipeline, "updated");
-                self.send(room, event, item).await
-            }
-            RiftAction::Delete(id_str) => {
-                let event = format!("{}:{}", pipeline, "deleted");
-                self.send(id_str.clone(), event, id_str).await
-            }
-        }
-    }
-}
-
-#[async_trait]
-impl Routing<StoredRiftLocationBroadcasted> for SocketIoTransport {
-    async fn send(
-        &self,
-        pipeline: &'static str,
-        item: &StoredRiftLocationBroadcasted,
-    ) -> anyhow::Result<()> {
-        let room = item.id.clone();
-        self.send(room, pipeline.to_string(), item).await
-    }
-}
-
-#[async_trait]
-impl Routing<StoredRiftMiningStarted> for SocketIoTransport {
-    async fn send(
-        &self,
-        pipeline: &'static str,
-        item: &StoredRiftMiningStarted,
-    ) -> anyhow::Result<()> {
-        // Note: This messsage broadcasts to the in-game id of the rift since they didnt include the on-chain id.
-        // Should get fixed in world v1 once available.
-        let room = item.item_id.clone();
-        self.send(room, pipeline.to_string(), item).await
-    }
-}
-
-#[async_trait]
-impl Routing<StoredRiftSpawned> for SocketIoTransport {
-    async fn send(&self, pipeline: &'static str, item: &StoredRiftSpawned) -> anyhow::Result<()> {
-        let room = item.id.clone();
-        self.send(room, pipeline.to_string(), item).await
+        self.send(item.to_entity_id.clone(), pipeline.to_string(), item)
+            .await
     }
 }

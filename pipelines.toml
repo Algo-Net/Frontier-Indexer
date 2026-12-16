@@ -8,6 +8,8 @@ entity_created = true
 entity_deleted = true
 entity_actions = false
 entity_dockings = true
+entity_docked = true
+entity_undocked = true
 entity_policies = false
 
 entity_metadata = true

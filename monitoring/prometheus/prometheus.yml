@@ -1,0 +1,8 @@
+# prometheus.yml
+global:
+  scrape_interval: 30s
+
+scrape_configs:
+  - job_name: 'frontier-indexer'
+    static_configs:
+      - targets: ['indexer:9184'] # Change to your indexer host and port

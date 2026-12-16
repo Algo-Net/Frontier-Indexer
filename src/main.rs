@@ -171,7 +171,6 @@ async fn main() -> Result<(), anyhow::Error> {
     } = ingestion_client;
 
     let (env, ingestion_args, streaming_args, packages) = if sandbox.enabled {
-        // Sandbox mode - override package addresses then pick ingestion source
         let has_world = !sandbox.world_packages.is_empty();
 
         indexer::sandbox::init_package_override(sandbox.app_package_ids, sandbox.world_packages);
@@ -281,9 +280,8 @@ async fn main() -> Result<(), anyhow::Error> {
         .context("Failed to run pending migrations.")?;
 
     let table_registry = TableRegistry::load_from_db(&mut conn).await?;
-    let fuel_registry = FuelRegistry::load_from_db(&mut conn).await?;
 
-    let context = AppContext::new(env, table_registry, fuel_registry);
+    let context = AppContext::new(env, table_registry);
 
     registry.register(Box::new(DbConnectionStatsCollector::new(
         Some("frontier_indexer_db"),
@@ -294,8 +292,6 @@ async fn main() -> Result<(), anyhow::Error> {
         ingestion: ingestion_args,
         streaming: streaming_args,
     };
-
-    // system::upload_address_aliases(&mut conn).await?;
 
     let mut indexer = Indexer::new(
         store.clone(),
@@ -311,7 +307,6 @@ async fn main() -> Result<(), anyhow::Error> {
         .await
         .context("Could not initialize transports")?;
 
-    // Handler for address_alias always runs.
     indexer
         .sequential_pipeline(
             system::AddressAliasHandler::new(&context, transports.for_pipeline()),
@@ -319,7 +314,6 @@ async fn main() -> Result<(), anyhow::Error> {
         )
         .await?;
 
-    // Handler for tx digests always runs.
     indexer
         .sequential_pipeline(
             system::TransactionDigestHandler::new(&context, transports.for_pipeline()),
@@ -327,7 +321,6 @@ async fn main() -> Result<(), anyhow::Error> {
         )
         .await?;
 
-    // Register handlers based on selected packages
     for package in &packages {
         match package {
             #[rustfmt::skip]

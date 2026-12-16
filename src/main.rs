@@ -328,93 +328,103 @@ async fn main() -> Result<(), anyhow::Error> {
 
             #[rustfmt::skip]
             Package::World => {
-                // Owner Caps
-                indexer.sequential_pipeline(world::OwnerCapCreatedHandler::new(&context, transports.for_pipeline()), sequential.clone()).await?;
-                indexer.sequential_pipeline(world::OwnerCapHandler::new(&context, transports.for_pipeline()), sequential.clone()).await?;
-                indexer.sequential_pipeline(world::OwnerCapTransferredHandler::new(&context, transports.for_pipeline()), sequential.clone()).await?;
+                indexer.sequential_pipeline(world::EntityHandler::new(&context, transports.for_pipeline()), sequential.clone()).await?;
+                indexer.sequential_pipeline(world::EntityCreatedHandler::new(&context, transports.for_pipeline()), sequential.clone()).await?;
+                indexer.sequential_pipeline(world::EntityDeletedHandler::new(&context, transports.for_pipeline()), sequential.clone()).await?;
+                indexer.sequential_pipeline(world::EntityActionHandler::new(&context, transports.for_pipeline()), sequential.clone()).await?;
+                indexer.sequential_pipeline(world::EntityDockingHandler::new(&context, transports.for_pipeline()), sequential.clone()).await?;
+                indexer.sequential_pipeline(world::EntityPolicyHandler::new(&context, transports.for_pipeline()), sequential.clone()).await?;
 
-                // Assemblies
-                indexer.sequential_pipeline(world::AssemblyCreatedHandler::new(&context, transports.for_pipeline()), sequential.clone()).await?;
-                indexer.sequential_pipeline(world::AssemblyHandler::new(&context, transports.for_pipeline()), sequential.clone()).await?;
+                indexer.sequential_pipeline(world::EntityMetadataHandler::new(&context, transports.for_pipeline()), sequential.clone()).await?;
+                indexer.sequential_pipeline(world::MetadataChangedHandler::new(&context, transports.for_pipeline()), sequential.clone()).await?;
 
-                // Extensions
-                indexer.sequential_pipeline(world::ExtensionFrozenHandler::new(&context, transports.for_pipeline()), sequential.clone()).await?;
+                indexer.sequential_pipeline(world::AccessCapHandler::new(&context, transports.for_pipeline()), sequential.clone()).await?;
+                indexer.sequential_pipeline(world::AccessCapCreatedHandler::new(&context, transports.for_pipeline()), sequential.clone()).await?;
+                indexer.sequential_pipeline(world::AccessCapDestroyedHandler::new(&context, transports.for_pipeline()), sequential.clone()).await?;
+                indexer.sequential_pipeline(world::AccessOpenChangedHandler::new(&context, transports.for_pipeline()), sequential.clone()).await?;
+                indexer.sequential_pipeline(world::AccessManifestAttachedHandler::new(&context, transports.for_pipeline()), sequential.clone()).await?;
+                indexer.sequential_pipeline(world::AccessManifestDetachedHandler::new(&context, transports.for_pipeline()), sequential.clone()).await?;
+                indexer.sequential_pipeline(world::AccessStatusChangedHandler::new(&context, transports.for_pipeline()), sequential.clone()).await?;
+                indexer.sequential_pipeline(world::AccessRuleChangedHandler::new(&context, transports.for_pipeline()), sequential.clone()).await?;
 
-                // Gates
-                indexer.sequential_pipeline(world::GateConfigHandler::new(&context, transports.for_pipeline()), sequential.clone()).await?;
-                indexer.sequential_pipeline(world::GateCreatedHandler::new(&context, transports.for_pipeline()), sequential.clone()).await?;
-                indexer.sequential_pipeline(world::GateExtensionAuthorizedHandler::new(&context, transports.for_pipeline()), sequential.clone()).await?;
-                indexer.sequential_pipeline(world::GateExtensionRevokedHandler::new(&context, transports.for_pipeline()), sequential.clone()).await?;
-                indexer.sequential_pipeline(world::GateHandler::new(&context, transports.for_pipeline()), sequential.clone()).await?;
-                indexer.sequential_pipeline(world::GateJumpedHandler::new(&context, transports.for_pipeline()), sequential.clone()).await?;
-                indexer.sequential_pipeline(world::GateLinkedHandler::new(&context, transports.for_pipeline()), sequential.clone()).await?;
-                indexer.sequential_pipeline(world::GatePermitHandler::new(&context, transports.for_pipeline()), sequential.clone()).await?;
-                indexer.sequential_pipeline(world::GatePermitIssuedHandler::new(&context, transports.for_pipeline()), sequential.clone()).await?;
-                indexer.sequential_pipeline(world::GateUnlinkedHandler::new(&context, transports.for_pipeline()), sequential.clone()).await?;
+                indexer.sequential_pipeline(world::ManifestHandler::new(&context, transports.for_pipeline()), sequential.clone()).await?;
+                indexer.sequential_pipeline(world::ManifestCapHandler::new(&context, transports.for_pipeline()), sequential.clone()).await?;
+                indexer.sequential_pipeline(world::ManifestCreatedHandler::new(&context, transports.for_pipeline()), sequential.clone()).await?;
+                indexer.sequential_pipeline(world::ManifestRenamedHandler::new(&context, transports.for_pipeline()), sequential.clone()).await?;
+                indexer.sequential_pipeline(world::ManifestCharactersAddedHandler::new(&context, transports.for_pipeline()), sequential.clone()).await?;
+                indexer.sequential_pipeline(world::ManifestCharactersRemovedHandler::new(&context, transports.for_pipeline()), sequential.clone()).await?;
+                indexer.sequential_pipeline(world::ManifestDeletedHandler::new(&context, transports.for_pipeline()), sequential.clone()).await?;
 
-                // Network Nodes
-                indexer.sequential_pipeline(world::NetworkNodeCreatedHandler::new(&context, transports.for_pipeline()), sequential.clone()).await?;
-                indexer.sequential_pipeline(world::NetworkNodeHandler::new(&context, transports.for_pipeline()), sequential.clone()).await?;
-
-                // Storage Units
-                indexer.sequential_pipeline(world::StorageUnitCreatedHandler::new(&context, transports.for_pipeline()), sequential.clone()).await?;
-                indexer.sequential_pipeline(world::StorageUnitExtensionAuthorizedHandler::new(&context, transports.for_pipeline()), sequential.clone()).await?;
-                indexer.sequential_pipeline(world::StorageUnitExtensionRevokedHandler::new(&context, transports.for_pipeline()), sequential.clone()).await?;
-                indexer.sequential_pipeline(world::StorageUnitHandler::new(&context, transports.for_pipeline()), sequential.clone()).await?;
-
-                // Turrets
-                indexer.sequential_pipeline(world::TurretCreatedHandler::new(&context, transports.for_pipeline()), sequential.clone()).await?;
-                indexer.sequential_pipeline(world::TurretExtensionAuthorizedHandler::new(&context, transports.for_pipeline()), sequential.clone()).await?;
-                indexer.sequential_pipeline(world::TurretExtensionRevokedHandler::new(&context, transports.for_pipeline()), sequential.clone()).await?;
-                indexer.sequential_pipeline(world::TurretHandler::new(&context, transports.for_pipeline()), sequential.clone()).await?;
-
-                // Characters
+                indexer.sequential_pipeline(world::CharacterIdentityHandler::new(&context, transports.for_pipeline()), sequential.clone()).await?;
                 indexer.sequential_pipeline(world::CharacterCreatedHandler::new(&context, transports.for_pipeline()), sequential.clone()).await?;
-                indexer.sequential_pipeline(world::CharacterHandler::new(&context, transports.for_pipeline()), sequential.clone()).await?;
+                indexer.sequential_pipeline(world::CharacterUpdatedHandler::new(&context, transports.for_pipeline()), sequential.clone()).await?;
 
-                // Killmails
-                indexer.sequential_pipeline(world::KillmailHandler::new(&context, transports.for_pipeline()), sequential.clone()).await?;
+                indexer.sequential_pipeline(world::CreationLayoutHandler::new(&context, transports.for_pipeline()), sequential.clone()).await?;
+                indexer.sequential_pipeline(world::LayoutSectionAddedHandler::new(&context, transports.for_pipeline()), sequential.clone()).await?;
+                indexer.sequential_pipeline(world::LayoutSectionRemovedHandler::new(&context, transports.for_pipeline()), sequential.clone()).await?;
+                indexer.sequential_pipeline(world::LayoutUninstalledHandler::new(&context, transports.for_pipeline()), sequential.clone()).await?;
+                indexer.sequential_pipeline(world::LayoutModuleAddedHandler::new(&context, transports.for_pipeline()), sequential.clone()).await?;
+                indexer.sequential_pipeline(world::LayoutModuleRemovedHandler::new(&context, transports.for_pipeline()), sequential.clone()).await?;
+                indexer.sequential_pipeline(world::LayoutModuleSectionMigratedHandler::new(&context, transports.for_pipeline()), sequential.clone()).await?;
 
-                // Energy
-                indexer.sequential_pipeline(world::EnergyConfigHandler::new(&context, transports.for_pipeline()), sequential.clone()).await?;
-                indexer.sequential_pipeline(world::EnergyProductionStartedHandler::new(&context, transports.for_pipeline()), sequential.clone()).await?;
-                indexer.sequential_pipeline(world::EnergyProductionStoppedHandler::new(&context, transports.for_pipeline()), sequential.clone()).await?;
-                indexer.sequential_pipeline(world::EnergyReleasedHandler::new(&context, transports.for_pipeline()), sequential.clone()).await?;
-                indexer.sequential_pipeline(world::EnergyReservedHandler::new(&context, transports.for_pipeline()), sequential.clone()).await?;
+                indexer.sequential_pipeline(world::VariantHandler::new(&context, transports.for_pipeline()), sequential.clone()).await?;
+                indexer.sequential_pipeline(world::VariantRegisteredHandler::new(&context, transports.for_pipeline()), sequential.clone()).await?;
 
-                // Fuel
-                indexer.sequential_pipeline(world::FuelBurningStartedHandler::new(&context, transports.for_pipeline()), sequential.clone()).await?;
-                indexer.sequential_pipeline(world::FuelBurningStoppedHandler::new(&context, transports.for_pipeline()), sequential.clone()).await?;
-                indexer.sequential_pipeline(world::FuelBurningUpdatedHandler::new(&context, transports.for_pipeline()), sequential.clone()).await?;
-                indexer.sequential_pipeline(world::FuelConfigHandler::new(&context, transports.for_pipeline()), sequential.clone()).await?;
-                indexer.sequential_pipeline(world::FuelDeletedHandler::new(&context, transports.for_pipeline()), sequential.clone()).await?;
-                indexer.sequential_pipeline(world::FuelDepositedHandler::new(&context, transports.for_pipeline()), sequential.clone()).await?;
-                indexer.sequential_pipeline(world::FuelEfficiencyRemovedHandler::new(&context, transports.for_pipeline()), sequential.clone()).await?;
-                indexer.sequential_pipeline(world::FuelEfficiencySetHandler::new(&context, transports.for_pipeline()), sequential.clone()).await?;
+                indexer.sequential_pipeline(world::FuelBayHandler::new(&context, transports.for_pipeline()), sequential.clone()).await?;
+                indexer.sequential_pipeline(world::FuelBayInstalledHandler::new(&context, transports.for_pipeline()), sequential.clone()).await?;
+                indexer.sequential_pipeline(world::FuelBayUninstalledHandler::new(&context, transports.for_pipeline()), sequential.clone()).await?;
+                indexer.sequential_pipeline(world::FuelBayAttachedHandler::new(&context, transports.for_pipeline()), sequential.clone()).await?;
+                indexer.sequential_pipeline(world::FuelBayDetachedHandler::new(&context, transports.for_pipeline()), sequential.clone()).await?;
+                indexer.sequential_pipeline(world::FuelBayToggledHandler::new(&context, transports.for_pipeline()), sequential.clone()).await?;
+                indexer.sequential_pipeline(world::FuelItemDepositedHandler::new(&context, transports.for_pipeline()), sequential.clone()).await?;
+                indexer.sequential_pipeline(world::FuelLoadDestroyedHandler::new(&context, transports.for_pipeline()), sequential.clone()).await?;
                 indexer.sequential_pipeline(world::FuelWithdrawnHandler::new(&context, transports.for_pipeline()), sequential.clone()).await?;
+                indexer.sequential_pipeline(world::FuelSiphonedHandler::new(&context, transports.for_pipeline()), sequential.clone()).await?;
+                indexer.sequential_pipeline(world::FuelAddedHandler::new(&context, transports.for_pipeline()), sequential.clone()).await?;
 
-                // Inventories
+                indexer.sequential_pipeline(world::PowerGridHandler::new(&context, transports.for_pipeline()), sequential.clone()).await?;
+                indexer.sequential_pipeline(world::PowerGridInstalledHandler::new(&context, transports.for_pipeline()), sequential.clone()).await?;
+                indexer.sequential_pipeline(world::PowerGridUninstalledHandler::new(&context, transports.for_pipeline()), sequential.clone()).await?;
+                indexer.sequential_pipeline(world::PowerToggledHandler::new(&context, transports.for_pipeline()), sequential.clone()).await?;
+                indexer.sequential_pipeline(world::PowerDrawChangedHandler::new(&context, transports.for_pipeline()), sequential.clone()).await?;
+
+                indexer.sequential_pipeline(world::GeneratorHandler::new(&context, transports.for_pipeline()), sequential.clone()).await?;
+                indexer.sequential_pipeline(world::GeneratorInstalledHandler::new(&context, transports.for_pipeline()), sequential.clone()).await?;
+                indexer.sequential_pipeline(world::GeneratorUninstalledHandler::new(&context, transports.for_pipeline()), sequential.clone()).await?;
+                indexer.sequential_pipeline(world::GeneratorConnectedHandler::new(&context, transports.for_pipeline()), sequential.clone()).await?;
+                indexer.sequential_pipeline(world::GeneratorDisconnectedHandler::new(&context, transports.for_pipeline()), sequential.clone()).await?;
+                indexer.sequential_pipeline(world::GeneratorToggledHandler::new(&context, transports.for_pipeline()), sequential.clone()).await?;
+                indexer.sequential_pipeline(world::GeneratorOutputChangedHandler::new(&context, transports.for_pipeline()), sequential.clone()).await?;
+                indexer.sequential_pipeline(world::GeneratorFuelTypeChangedHandler::new(&context, transports.for_pipeline()), sequential.clone()).await?;
+
+                indexer.sequential_pipeline(world::GenericModuleHandler::new(&context, transports.for_pipeline()), sequential.clone()).await?;
+                indexer.sequential_pipeline(world::ModuleConnectedHandler::new(&context, transports.for_pipeline()), sequential.clone()).await?;
+                indexer.sequential_pipeline(world::ModuleDisconnectedHandler::new(&context, transports.for_pipeline()), sequential.clone()).await?;
+                indexer.sequential_pipeline(world::ModulePriorityChangedHandler::new(&context, transports.for_pipeline()), sequential.clone()).await?;
+                indexer.sequential_pipeline(world::ModulePowerSpecChangedHandler::new(&context, transports.for_pipeline()), sequential.clone()).await?;
+                indexer.sequential_pipeline(world::ModuleDesiredStateChangedHandler::new(&context, transports.for_pipeline()), sequential.clone()).await?;
+
                 indexer.sequential_pipeline(world::InventoryHandler::new(&context, transports.for_pipeline()), sequential.clone()).await?;
+                indexer.sequential_pipeline(world::InventoryInstalledHandler::new(&context, transports.for_pipeline()), sequential.clone()).await?;
+                indexer.sequential_pipeline(world::InventoryUninstalledHandler::new(&context, transports.for_pipeline()), sequential.clone()).await?;
+                indexer.sequential_pipeline(world::InventoryMigratedHandler::new(&context, transports.for_pipeline()), sequential.clone()).await?;
+
+                indexer.sequential_pipeline(world::ItemMintedHandler::new(&context, transports.for_pipeline()), sequential.clone()).await?;
                 indexer.sequential_pipeline(world::ItemBurnedHandler::new(&context, transports.for_pipeline()), sequential.clone()).await?;
                 indexer.sequential_pipeline(world::ItemDepositedHandler::new(&context, transports.for_pipeline()), sequential.clone()).await?;
-                indexer.sequential_pipeline(world::ItemDepositedV2Handler::new(&context, transports.for_pipeline()), sequential.clone()).await?;
-                indexer.sequential_pipeline(world::ItemDestroyedHandler::new(&context, transports.for_pipeline()), sequential.clone()).await?;
-                indexer.sequential_pipeline(world::ItemHandler::new(&context, transports.for_pipeline()), sequential.clone()).await?;
-                indexer.sequential_pipeline(world::ItemMintedHandler::new(&context, transports.for_pipeline()), sequential.clone()).await?;
                 indexer.sequential_pipeline(world::ItemWithdrawnHandler::new(&context, transports.for_pipeline()), sequential.clone()).await?;
-                indexer.sequential_pipeline(world::ItemWithdrawnV2Handler::new(&context, transports.for_pipeline()), sequential.clone()).await?;
+                indexer.sequential_pipeline(world::ItemsDepositedHandler::new(&context, transports.for_pipeline()), sequential.clone()).await?;
+                indexer.sequential_pipeline(world::ItemsWithdrawnHandler::new(&context, transports.for_pipeline()), sequential.clone()).await?;
+                indexer.sequential_pipeline(world::ItemsDestroyedHandler::new(&context, transports.for_pipeline()), sequential.clone()).await?;
 
-                // Locations
-                indexer.sequential_pipeline(world::LocationRevealedHandler::new(&context, transports.for_pipeline()), sequential.clone()).await?;
+                indexer.sequential_pipeline(world::KillmailHandler::new(&context, transports.for_pipeline()), sequential.clone()).await?;
 
-                // Status
-                indexer.sequential_pipeline(world::StatusChangedHandler::new(&context, transports.for_pipeline()), sequential.clone()).await?;
+                indexer.sequential_pipeline(world::EveTreasuryHandler::new(&context, transports.for_pipeline()), sequential.clone()).await?;
+                indexer.sequential_pipeline(world::EveCurrencyHandler::new(&context, transports.for_pipeline()), sequential.clone()).await?;
+                indexer.sequential_pipeline(world::EveCoinHandler::new(&context, transports.for_pipeline()), sequential.clone()).await?;
+                indexer.sequential_pipeline(world::EveCoinFlowHandler::new(&context, transports.for_pipeline()), sequential.clone()).await?;
 
-                // Rifts
-                indexer.sequential_pipeline(world::RiftHandler::new(&context, transports.for_pipeline()), sequential.clone()).await?;
-                indexer.sequential_pipeline(world::RiftLocationBroadcastedHandler::new(&context, transports.for_pipeline()), sequential.clone()).await?;
-                indexer.sequential_pipeline(world::RiftMiningStartedHandler::new(&context, transports.for_pipeline()), sequential.clone()).await?;
-                indexer.sequential_pipeline(world::RiftSpawnedHandler::new(&context, transports.for_pipeline()), sequential.clone()).await?;
+                indexer.sequential_pipeline(world::AdminAclHandler::new(&context, transports.for_pipeline()), sequential.clone()).await?;
             }
         }
     }

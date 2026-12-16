@@ -333,6 +333,8 @@ async fn main() -> Result<(), anyhow::Error> {
                 indexer.sequential_pipeline(world::EntityDeletedHandler::new(&context, transports.for_pipeline()), sequential.clone()).await?;
                 indexer.sequential_pipeline(world::EntityActionHandler::new(&context, transports.for_pipeline()), sequential.clone()).await?;
                 indexer.sequential_pipeline(world::EntityDockingHandler::new(&context, transports.for_pipeline()), sequential.clone()).await?;
+                indexer.sequential_pipeline(world::EntityDockedHandler::new(&context, transports.for_pipeline()), sequential.clone()).await?;
+                indexer.sequential_pipeline(world::EntityUndockedHandler::new(&context, transports.for_pipeline()), sequential.clone()).await?;
                 indexer.sequential_pipeline(world::EntityPolicyHandler::new(&context, transports.for_pipeline()), sequential.clone()).await?;
 
                 indexer.sequential_pipeline(world::EntityMetadataHandler::new(&context, transports.for_pipeline()), sequential.clone()).await?;

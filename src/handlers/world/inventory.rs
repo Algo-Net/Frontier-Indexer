@@ -1,0 +1,25 @@
+pub mod fuel_item_deposited_handler;
+pub mod inventory_handler;
+pub mod inventory_installed_handler;
+pub mod inventory_migrated_handler;
+pub mod inventory_uninstalled_handler;
+pub mod item_burned_handler;
+pub mod item_deposited_handler;
+pub mod item_minted_handler;
+pub mod item_withdrawn_handler;
+pub mod items_deposited_handler;
+pub mod items_destroyed_handler;
+pub mod items_withdrawn_handler;
+
+pub use fuel_item_deposited_handler::*;
+pub use inventory_handler::*;
+pub use inventory_installed_handler::*;
+pub use inventory_migrated_handler::*;
+pub use inventory_uninstalled_handler::*;
+pub use item_burned_handler::*;
+pub use item_deposited_handler::*;
+pub use item_minted_handler::*;
+pub use item_withdrawn_handler::*;
+pub use items_deposited_handler::*;
+pub use items_destroyed_handler::*;
+pub use items_withdrawn_handler::*;

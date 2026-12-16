@@ -25,7 +25,7 @@ COPY migrations/ ./migrations/
 
 ENV PATH="/root/.cargo/bin:${PATH}"
 
-RUN cargo build --profile $PROFILE --config net.git-fetch-with-cli=true
+RUN cargo build --locked --profile $PROFILE --config net.git-fetch-with-cli=true
 
 # --- RUNTIME STAGE ---
 FROM docker.io/debian:trixie-slim AS runtime

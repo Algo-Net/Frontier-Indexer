@@ -27,6 +27,9 @@ pub mod sandbox;
 pub mod schema;
 pub mod transports;
 
+#[cfg(test)]
+mod tests;
+
 pub const NOT_MAINNET_PACKAGE: &str = "<not on mainnet>";
 
 pub const MAINNET_REMOTE_STORE_URL: &str = "https://checkpoints.mainnet.sui.io";
@@ -42,7 +45,7 @@ const MAINNET_WORLD_PACKAGES: &[&str] = &[];
 const TESTNET_PACKAGES: &[&str] = &[];
 
 const TESTNET_WORLD_PACKAGES: &[&str] = &[
-    "0x69391a9f041505d76bca1377f013a71c3330512925a2ba8b66585cd459a63c68", // Cire v1
+    "0x69391a9f041505d76bca1377f013a71c3330512925a2ba8b66585cd459a63c68", // Core v1
     "0xb7e1d0005ca7a53bb38ed60070738dd03372440c4e0a09d43987e7dc46349c12", // Character v1
     "0x2feb4f4e7ddadb053c445426e5104d2482b64f2f8b3803c914cf4974da3b0254", // Metadata v1
     "0xb62f90d0907fc4a76d94b8ff3446ef17f44a203663c6d85945ed54d628042281", // Creation v1

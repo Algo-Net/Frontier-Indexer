@@ -40,14 +40,14 @@ tower-http = { version = "0.6.11", features = ["cors"] }
 
 
 # References forked sui with custom framework
-sui-pg-db = { git = "https://github.com/Algo-Net/sui.git", branch = "testnet-indexer-0.5.1" }
-sui-types = { git = "https://github.com/Algo-Net/sui.git", branch = "testnet-indexer-0.5.1" }
-move-core-types = { git = "https://github.com/Algo-Net/sui.git", branch = "testnet-indexer-0.5.1" }
-telemetry-subscribers = { git = "https://github.com/Algo-Net/sui.git", branch = "testnet-indexer-0.5.1" }
-sui-indexer-alt-metrics = { git = "https://github.com/Algo-Net/sui.git", branch = "testnet-indexer-0.5.1" }
-sui-indexer-alt-framework = { git = "https://github.com/Algo-Net/sui.git", branch = "testnet-indexer-0.5.1" }
-sui-indexer-alt-framework-store-traits = { git = "https://github.com/Algo-Net/sui.git", branch = "testnet-indexer-0.5.1" }
-sui-transaction-builder = { git = "https://github.com/Algo-Net/sui.git", branch = "testnet-indexer-0.5.1" }
+sui-pg-db = { git = "https://github.com/Algo-Net/sui.git", branch = "testnet-indexer-0.6.0" }
+sui-types = { git = "https://github.com/Algo-Net/sui.git", branch = "testnet-indexer-0.6.0" }
+move-core-types = { git = "https://github.com/Algo-Net/sui.git", branch = "testnet-indexer-0.6.0" }
+telemetry-subscribers = { git = "https://github.com/Algo-Net/sui.git", branch = "testnet-indexer-0.6.0" }
+sui-indexer-alt-metrics = { git = "https://github.com/Algo-Net/sui.git", branch = "testnet-indexer-0.6.0" }
+sui-indexer-alt-framework = { git = "https://github.com/Algo-Net/sui.git", branch = "testnet-indexer-0.6.0" }
+sui-indexer-alt-framework-store-traits = { git = "https://github.com/Algo-Net/sui.git", branch = "testnet-indexer-0.6.0" }
+sui-transaction-builder = { git = "https://github.com/Algo-Net/sui.git", branch = "testnet-indexer-0.6.0" }
 
 sui-sdk-types = { git = "https://github.com/MystenLabs/sui-rust-sdk.git", rev = "e0130f12015041c2ae15cd57443fbee141d789e9", features = [ "hash", "serde" ] }
 sui-crypto = { git = "https://github.com/MystenLabs/sui-rust-sdk.git", rev = "e0130f12015041c2ae15cd57443fbee141d789e9", features = [ "ed25519", "secp256r1", "secp256k1", "passkey", "zklogin", "mldsa65" ] }

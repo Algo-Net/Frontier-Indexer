@@ -282,3 +282,59 @@ groups:
         labels:
           service: frontier-indexer
           severity: critical
+
+  - orgId: 1
+    name: frontier-indexer-package-alerts
+    folder: Frontier Indexer
+    interval: 30s
+    rules:
+      - uid: frontier_untracked_world_package_upgrade
+        title: Frontier Indexer - Untracked World Package Upgrade
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: YOUR_SOURCE_ID
+            model:
+              datasource:
+                type: prometheus
+                uid: YOUR_SOURCE_ID
+              editorMode: code
+              expr: frontier_untracked_world_package_upgrade
+              instant: true
+              intervalMs: 1000
+              maxDataPoints: 43200
+              range: false
+              refId: A
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              datasource:
+                type: __expr__
+                uid: __expr__
+              expression: A
+              refId: C
+              type: threshold
+              conditions:
+                - evaluator:
+                    params:
+                      - 0
+                    type: gt
+                  operator:
+                    type: and
+                  query:
+                    params:
+                      - C
+                  reducer:
+                    type: last
+        noDataState: OK
+        execErrState: Alerting
+        for: 0s
+        annotations:
+          summary: "Untracked world package upgrade detected (v{{ $labels.version }})"
+          description: "New package {{ $labels.new_package_id }} (v{{ $labels.version }}) upgrades tracked package {{ $labels.original_package_id }} at checkpoint {{ printf \"%.0f\" $values.A.Value }}."
+        labels:
+          service: frontier-indexer
+          severity: warning

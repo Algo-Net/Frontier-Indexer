@@ -2,6 +2,7 @@
 
 address_aliases = false
 transaction_digests = true
+world_package_upgrades = false
 
 entities = true
 entity_created = true

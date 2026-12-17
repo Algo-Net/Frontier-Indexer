@@ -12,7 +12,7 @@ use sui_indexer_alt_framework::ingestion::ingestion_client::IngestionClientArgs;
 use sui_indexer_alt_framework::ingestion::streaming_client::StreamingClientArgs;
 use sui_indexer_alt_framework::ingestion::{ClientArgs, IngestionConfig};
 use sui_indexer_alt_framework::pipeline::sequential::SequentialConfig;
-use sui_indexer_alt_framework::pipeline::{CommitterConfig, ConcurrencyConfig};
+use sui_indexer_alt_framework::pipeline::{CommitterConfig, ConcurrencyConfig, Processor};
 use sui_indexer_alt_framework::{Indexer, IndexerArgs};
 use sui_indexer_alt_metrics::db::DbConnectionStatsCollector;
 use sui_indexer_alt_metrics::{MetricsArgs, MetricsService};
@@ -98,6 +98,9 @@ async fn main() -> Result<(), anyhow::Error> {
         config.enabled_pipelines().unwrap_or_default()
     };
 
+    let address_aliases_enabled =
+        is_pipeline_enabled(&pipelines, system::AddressAliasHandler::NAME);
+
     let indexer_args = IndexerArgs {
         first_checkpoint,
         last_checkpoint,
@@ -166,6 +169,7 @@ async fn main() -> Result<(), anyhow::Error> {
         rpc_api_url,
         rpc_username,
         rpc_password,
+        graphql_url,
         checkpoint_timeout_ms,
         checkpoint_connection_timeout_ms,
     } = ingestion_client;
@@ -321,6 +325,13 @@ async fn main() -> Result<(), anyhow::Error> {
         )
         .await?;
 
+    indexer
+        .sequential_pipeline(
+            system::WorldPackageUpgradeHandler::new(&context, &registry)?,
+            sequential.clone(),
+        )
+        .await?;
+
     for package in &packages {
         match package {
             #[rustfmt::skip]
@@ -434,6 +445,36 @@ async fn main() -> Result<(), anyhow::Error> {
     let s_indexer = indexer.run().await?;
     let s_metrics = metrics.run().await?;
 
-    s_indexer.attach(s_metrics).main().await?;
+    let alias_upload_task = if address_aliases_enabled
+        && (!sandbox.enabled || matches!(sandbox.env, SandboxEnv::Testnet) || graphql_url.is_some())
+    {
+        let upload_store = store.clone();
+        let upload_url = graphql_url.unwrap_or_else(|| env.graphql_url().to_string());
+
+        Some(tokio::spawn(async move {
+            tracing::info!(
+                url = %upload_url,
+                "Starting background address alias GraphQL backfill"
+            );
+            match system::upload_address_aliases(upload_store, &upload_url).await {
+                Ok(applied) => {
+                    tracing::info!(applied, "Completed address alias GraphQL backfill");
+                }
+                Err(err) => {
+                    tracing::error!(error = ?err, "Address alias GraphQL backfill failed");
+                }
+            }
+        }))
+    } else {
+        None
+    };
+
+    let result = s_indexer.attach(s_metrics).main().await;
+
+    if let Some(handle) = alias_upload_task {
+        handle.abort();
+    }
+
+    result?;
     Ok(())
 }

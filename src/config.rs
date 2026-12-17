@@ -313,6 +313,9 @@ pub struct IngestionClient {
     #[arg(id = "rpc_password", long = "rpc_password", env = "RPC_PASSWORD")]
     pub rpc_password: Option<String>,
 
+    #[arg(id = "graphql_url", long = "graphql_url", env = "GRAPHQL_URL")]
+    pub graphql_url: Option<String>,
+
     #[arg(
         id = "checkpoint_timeout_ms",
         long = "checkpoint_timeout_ms",

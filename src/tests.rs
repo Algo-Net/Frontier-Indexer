@@ -1,37 +1,57 @@
 use bigdecimal::BigDecimal;
-use std::collections::HashMap;
+use clap::Parser;
+use std::collections::{BTreeMap, HashMap};
 use std::path::Path;
 use std::str::FromStr;
+use std::sync::Arc;
+use std::time::Duration;
 
 use move_core_types::account_address::AccountAddress;
+use move_core_types::identifier::Identifier;
+use move_core_types::language_storage::StructTag;
+use prometheus::Registry;
 use sui_indexer_alt_framework::pipeline::Processor;
 use sui_indexer_alt_framework::pipeline::sequential::Handler;
 use sui_sdk_types::Address;
+use sui_types::TypeTag;
+use sui_types::base_types::{
+    MoveObjectType, ObjectID, SequenceNumber, SuiAddress, TransactionDigest,
+};
 use sui_types::collection_types::{Entry, VecMap};
 use sui_types::dynamic_field::Field;
+use sui_types::event::Event;
 use sui_types::id::UID;
-use sui_types::base_types::ObjectID;
+use sui_types::object::{MoveObject, Object, ObjectPermissions, Owner, Party};
 
+use crate::config::{AppConfig, IngestionSource, Package, SandboxEnv};
+use crate::handlers::Emitter;
+use crate::handlers::system::{
+    AddressAliasHandler, UntrackedWorldPackageUpgrade, WorldPackageUpgradeHandler,
+    dedup_latest_address_aliases,
+};
 use crate::handlers::world::{
     EntityAction, EntityDockedHandler, EntityHandler, EntityUndockedHandler, is_newer,
 };
 use crate::models::MoveTypeName;
-use crate::models::system::{StoredTableRecord, TableRegistry};
+use crate::models::system::{AddressAliases, StoredTableRecord, TableRegistry};
+use crate::models::world::core::shared::{object_owner_id, owner_address_and_kind};
 use crate::models::world::{
     MoveAction, MoveComponent, MoveComponentKey, MoveDrawKind, MoveEmpty, MoveEntity,
     MoveEntityDocked, MoveEntityKey, MoveEntityUndocked, MoveKillmail, MoveKillmailKey,
     MoveLossType, MovePolicy, MovePolicyStatus, MoveQuantityKind, MoveRequirement, MoveRuleKey,
     MoveValue, MoveVariant, MoveVariantKey, MoveVecSet, StoredEntity,
 };
-use crate::pipelines::PipelineConfig;
+use crate::pipelines::{PipelineConfig, is_pipeline_enabled};
+use crate::transports::{TestTransport, Transport};
 use crate::{AppContext, AppEnv};
 
 #[test]
-fn pipelines_toml_loads_all_86_pipelines() {
+fn pipelines_toml_loads_all_87_pipelines() {
     let cfg = PipelineConfig::from_file(Path::new("./pipelines.toml")).unwrap();
-    assert_eq!(cfg.pipelines.len(), 86);
+    assert_eq!(cfg.pipelines.len(), 87);
     assert_eq!(cfg.pipelines.get("address_aliases"), Some(&false));
     assert_eq!(cfg.pipelines.get("transaction_digests"), Some(&true));
+    assert_eq!(cfg.pipelines.get("world_package_upgrades"), Some(&false));
     assert_eq!(cfg.pipelines.get("entities"), Some(&true));
     assert_eq!(cfg.pipelines.get("entity_dockings"), Some(&true));
     assert_eq!(cfg.pipelines.get("entity_docked"), Some(&true));
@@ -450,4 +470,674 @@ fn bcs_deserializes_entity_docking_events() {
 
     assert_eq!(EntityDockedHandler::NAME, "entity_docked");
     assert_eq!(EntityUndockedHandler::NAME, "entity_undocked");
+}
+
+#[test]
+fn world_package_monitor_detects_and_reports_untracked_upgrades() {
+    let ctx = AppContext::new(AppEnv::Testnet, TableRegistry::empty());
+    let registry = Registry::new_custom(Some("frontier".into()), None).unwrap();
+    let handler = WorldPackageUpgradeHandler::new(&ctx, &registry).unwrap();
+
+    assert_eq!(WorldPackageUpgradeHandler::NAME, "world_package_upgrades");
+    assert!(
+        registry
+            .gather()
+            .iter()
+            .all(|mf| mf.name() != "frontier_untracked_world_package_upgrade")
+    );
+
+    let core_v1 = AccountAddress::from_str(
+        "0x69391a9f041505d76bca1377f013a71c3330512925a2ba8b66585cd459a63c68",
+    )
+    .unwrap();
+    let core_v2 = AccountAddress::from_str(
+        "0x229a60f49a128e566b5a9b38de03cb5509a7affac5a4807854f0555e5f0c421f",
+    )
+    .unwrap();
+    let core_v3 = AccountAddress::from_str(
+        "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    )
+    .unwrap();
+    let unrelated_v1 = AccountAddress::from_str(
+        "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    )
+    .unwrap();
+
+    assert!(!handler.is_untracked_world_upgrade(core_v1, core_v1, 1));
+    assert!(!handler.is_untracked_world_upgrade(core_v1, core_v2, 2));
+    assert!(!handler.is_untracked_world_upgrade(unrelated_v1, core_v3, 2));
+    assert!(handler.is_untracked_world_upgrade(core_v1, core_v3, 3));
+
+    let upgrade = UntrackedWorldPackageUpgrade {
+        original_package_id: core_v1.to_canonical_string(true),
+        new_package_id: core_v3.to_canonical_string(true),
+        version: 3,
+        checkpoint: 425_000_000,
+    };
+    handler.record_upgrade(&upgrade);
+
+    let families = registry.gather();
+    let family = families
+        .iter()
+        .find(|mf| mf.name() == "frontier_untracked_world_package_upgrade")
+        .unwrap();
+    let metrics = family.get_metric();
+    assert_eq!(metrics.len(), 1);
+    assert_eq!(metrics[0].get_gauge().value(), 425_000_000.0);
+}
+
+fn synthetic_move_object(type_str: &str, owner: Owner) -> Object {
+    let tag = StructTag::from_str(type_str).unwrap();
+    let move_type = MoveObjectType::from(tag);
+    let move_obj = unsafe {
+        MoveObject::new_from_execution_with_limit(
+            move_type,
+            true,
+            SequenceNumber::from_u64(1),
+            vec![0u8; 32],
+            256 * 1024,
+        )
+        .unwrap()
+    };
+    Object::new_move(move_obj, owner, TransactionDigest::ZERO)
+}
+
+#[tokio::test]
+async fn emitter_with_no_transports_is_noop() {
+    let emitter: Emitter<String> = Emitter::new(vec![]);
+    let batch = vec!["item-1".to_string(), "item-2".to_string()];
+    emitter.dispatch("entities", &batch);
+    let empty: Vec<String> = vec![];
+    emitter.dispatch("entities", &empty);
+}
+
+#[tokio::test]
+async fn emitter_delivers_vec_and_hashmap_batches_in_fifo_order() {
+    let recorder = TestTransport::recording();
+    let transports: Vec<Arc<dyn Transport<String>>> = vec![recorder.clone()];
+    let emitter = Emitter::new(transports);
+
+    let empty: Vec<String> = vec![];
+    emitter.dispatch("entities", &empty);
+    emitter.dispatch("entities", &vec!["first".to_string(), "second".to_string()]);
+    emitter.dispatch("entities", &vec!["third".to_string()]);
+
+    let delivered = recorder.wait_for_count(3, Duration::from_secs(2)).await;
+    assert_eq!(
+        delivered,
+        vec![
+            ("entities", serde_json::json!("first")),
+            ("entities", serde_json::json!("second")),
+            ("entities", serde_json::json!("third")),
+        ]
+    );
+
+    let map_recorder = TestTransport::recording();
+    let map_transports: Vec<Arc<dyn Transport<u64>>> = vec![map_recorder.clone()];
+    let map_emitter = Emitter::new(map_transports);
+
+    let mut map_batch = HashMap::new();
+    map_batch.insert("a".to_string(), 10u64);
+    map_batch.insert("b".to_string(), 20u64);
+    map_emitter.dispatch("power_grids", &map_batch);
+
+    let mut map_values: Vec<u64> = map_recorder
+        .wait_for_count(2, Duration::from_secs(2))
+        .await
+        .into_iter()
+        .map(|(pipeline, val)| {
+            assert_eq!(pipeline, "power_grids");
+            val.as_u64().unwrap()
+        })
+        .collect();
+    map_values.sort();
+    assert_eq!(map_values, vec![10, 20]);
+}
+
+#[tokio::test]
+async fn emitter_isolates_transport_failures() {
+    let failing = TestTransport::failing("simulated broker error");
+    let healthy = TestTransport::recording();
+    let transports: Vec<Arc<dyn Transport<String>>> = vec![failing, healthy.clone()];
+    let emitter = Emitter::new(transports);
+
+    emitter.dispatch(
+        "entity_docked",
+        &vec!["dock-1".to_string(), "dock-2".to_string()],
+    );
+
+    let delivered = healthy.wait_for_count(2, Duration::from_secs(2)).await;
+    assert_eq!(
+        delivered,
+        vec![
+            ("entity_docked", serde_json::json!("dock-1")),
+            ("entity_docked", serde_json::json!("dock-2")),
+        ]
+    );
+}
+
+#[tokio::test]
+async fn emitter_isolates_transport_timeouts() {
+    let slow = TestTransport::delayed(Duration::from_secs(7));
+    let fast = TestTransport::recording();
+    let transports: Vec<Arc<dyn Transport<String>>> = vec![slow.clone(), fast.clone()];
+    let emitter = Emitter::new(transports);
+
+    emitter.dispatch("entities", &vec!["one".to_string()]);
+    emitter.dispatch("entities", &vec!["two".to_string()]);
+
+    let fast_delivered = fast.wait_for_count(2, Duration::from_secs(8)).await;
+    assert_eq!(
+        fast_delivered,
+        vec![
+            ("entities", serde_json::json!("one")),
+            ("entities", serde_json::json!("two")),
+        ]
+    );
+    assert!(slow.received().await.is_empty());
+}
+
+#[tokio::test]
+async fn emitter_drops_batches_without_blocking_when_queue_is_full() {
+    let (gate_tx, gate_rx) = tokio::sync::watch::channel(false);
+    let blocked = TestTransport::blocking(gate_rx);
+    let transports: Vec<Arc<dyn Transport<u64>>> = vec![blocked.clone()];
+    let emitter = Emitter::new(transports);
+
+    emitter.dispatch("entities", &vec![0u64]);
+    tokio::task::yield_now().await;
+
+    for i in 1..=1_200u64 {
+        emitter.dispatch("entities", &vec![i]);
+    }
+
+    gate_tx.send(true).unwrap();
+    let delivered = blocked.wait_for_count(1_024, Duration::from_secs(5)).await;
+    assert!(delivered.len() >= 1_024);
+    assert!(delivered.len() <= 1_025);
+}
+
+#[test]
+fn app_env_urls_match_expected_network_endpoints() {
+    assert_eq!(
+        AppEnv::Mainnet.remote_store_url().as_str(),
+        "https://checkpoints.mainnet.sui.io/"
+    );
+    assert_eq!(
+        AppEnv::Mainnet.fullnode_url().as_str(),
+        "https://fullnode.mainnet.sui.io/"
+    );
+    assert_eq!(
+        AppEnv::Mainnet.streaming_url().to_string(),
+        "https://fullnode.mainnet.sui.io:443/"
+    );
+    assert_eq!(
+        AppEnv::Mainnet.graphql_url(),
+        "https://graphql.mainnet.sui.io/graphql"
+    );
+
+    assert_eq!(
+        AppEnv::Testnet.remote_store_url().as_str(),
+        "https://checkpoints.testnet.sui.io/"
+    );
+    assert_eq!(
+        AppEnv::Testnet.fullnode_url().as_str(),
+        "https://fullnode.testnet.sui.io/"
+    );
+    assert_eq!(
+        AppEnv::Testnet.streaming_url().to_string(),
+        "https://fullnode.testnet.sui.io:443/"
+    );
+    assert_eq!(
+        AppEnv::Testnet.graphql_url(),
+        "https://graphql.testnet.sui.io/graphql"
+    );
+}
+
+#[test]
+fn app_context_matches_world_and_sui_structs_and_events() {
+    let ctx = AppContext::new(AppEnv::Testnet, TableRegistry::empty());
+    let core_v1 = "0x69391a9f041505d76bca1377f013a71c3330512925a2ba8b66585cd459a63c68";
+    let core_v2 = "0x229a60f49a128e566b5a9b38de03cb5509a7affac5a4807854f0555e5f0c421f";
+    let unknown_pkg = "0xdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef";
+
+    let world_tag = TypeTag::Struct(Box::new(
+        StructTag::from_str(&format!("{core_v1}::entity::Entity")).unwrap(),
+    ));
+    let world_v2_tag = TypeTag::Struct(Box::new(
+        StructTag::from_str(&format!("{core_v2}::entity::Entity")).unwrap(),
+    ));
+    let unknown_tag = TypeTag::Struct(Box::new(
+        StructTag::from_str(&format!("{unknown_pkg}::entity::Entity")).unwrap(),
+    ));
+    let sui_tag = TypeTag::Struct(Box::new(StructTag::from_str("0x2::object::ID").unwrap()));
+
+    assert!(ctx.is_world_struct(&world_tag, "entity", "Entity"));
+    assert!(ctx.is_world_struct(&world_v2_tag, "entity", "Entity"));
+    assert!(!ctx.is_world_struct(&world_tag, "entity", "Other"));
+    assert!(!ctx.is_world_struct(&world_tag, "other", "Entity"));
+    assert!(!ctx.is_world_struct(&unknown_tag, "entity", "Entity"));
+    assert!(!ctx.is_world_struct(&TypeTag::U64, "entity", "Entity"));
+
+    assert!(ctx.is_sui_struct(&sui_tag, "object", "ID"));
+    assert!(!ctx.is_sui_struct(&sui_tag, "object", "UID"));
+    assert!(!ctx.is_sui_struct(&world_tag, "entity", "Entity"));
+    assert!(!ctx.is_sui_struct(&TypeTag::Bool, "object", "ID"));
+
+    let make_event = |type_str: &str| Event {
+        package_id: ObjectID::ZERO,
+        transaction_module: Identifier::new("entity").unwrap(),
+        sender: SuiAddress::ZERO,
+        type_: StructTag::from_str(type_str).unwrap(),
+        contents: vec![],
+    };
+
+    let docked_v1 = make_event(&format!("{core_v1}::entity::EntityDocked"));
+    let docked_v2 = make_event(&format!("{core_v2}::entity::EntityDocked"));
+    let docked_unknown = make_event(&format!("{unknown_pkg}::entity::EntityDocked"));
+    let sui_event = make_event("0x2::address_alias::AddressAliasCreated");
+
+    assert!(ctx.is_world_event(&docked_v1, "entity", "EntityDocked"));
+    assert!(ctx.is_world_event(&docked_v2, "entity", "EntityDocked"));
+    assert!(!ctx.is_world_event(&docked_v1, "entity", "EntityUndocked"));
+    assert!(!ctx.is_world_event(&docked_unknown, "entity", "EntityDocked"));
+
+    assert!(ctx.is_sui_event(&sui_event, "address_alias", "AddressAliasCreated"));
+    assert!(!ctx.is_sui_event(&docked_v1, "entity", "EntityDocked"));
+}
+
+#[test]
+fn app_context_matches_world_objects_dynamic_fields_components_and_coins() {
+    let ctx = AppContext::new(AppEnv::Testnet, TableRegistry::empty());
+    let core_v1 = "0x69391a9f041505d76bca1377f013a71c3330512925a2ba8b66585cd459a63c68";
+    let inv_v1 = "0x08f6ccd3c9759f6982d9275d4300315f4d3daf58db106435efb344498b5da53d";
+    let currency_v1 = "0x6650288590f434ffcd4d12b00486980cfd686d70da31c72e115847b199dea363";
+    let unknown_pkg = "0xdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef";
+
+    let entity_obj = synthetic_move_object(&format!("{core_v1}::entity::Entity"), Owner::Immutable);
+    let unknown_obj =
+        synthetic_move_object(&format!("{unknown_pkg}::entity::Entity"), Owner::Immutable);
+    let sui_obj = synthetic_move_object("0x2::address_alias::AddressAliases", Owner::Immutable);
+
+    assert!(ctx.is_world_object(&entity_obj, "entity", "Entity"));
+    assert!(!ctx.is_world_object(&entity_obj, "entity", "Manifest"));
+    assert!(!ctx.is_world_object(&unknown_obj, "entity", "Entity"));
+    assert!(ctx.is_sui_object(&sui_obj, "address_alias", "AddressAliases"));
+    assert!(!ctx.is_sui_object(&entity_obj, "entity", "Entity"));
+
+    let df_obj = synthetic_move_object(
+        &format!("0x2::dynamic_field::Field<{core_v1}::entity::ActionsKey, {core_v1}::action::Action>"),
+        Owner::ObjectOwner(SuiAddress::ZERO),
+    );
+    assert!(ctx.is_world_dynamic_field(&df_obj, "entity", "ActionsKey", "action", "Action"));
+    assert!(!ctx.is_world_dynamic_field(&df_obj, "entity", "PolicyKey", "action", "Action"));
+    assert!(ctx.is_world_entity_df_key(&df_obj, "ActionsKey"));
+    assert!(!ctx.is_world_entity_df_key(&df_obj, "DockedEntitiesKey"));
+    assert!(!ctx.is_world_entity_df_key(&entity_obj, "ActionsKey"));
+
+    let comp_obj = synthetic_move_object(
+        &format!(
+            "0x2::dynamic_field::Field<{core_v1}::entity::ComponentKey, {core_v1}::component::Component<{inv_v1}::inventory::Inventory>>"
+        ),
+        Owner::ObjectOwner(SuiAddress::ZERO),
+    );
+    let wrong_comp_wrapper = synthetic_move_object(
+        &format!(
+            "0x2::dynamic_field::Field<{core_v1}::entity::ComponentKey, {unknown_pkg}::component::Component<{inv_v1}::inventory::Inventory>>"
+        ),
+        Owner::ObjectOwner(SuiAddress::ZERO),
+    );
+    assert!(ctx.is_world_component(&comp_obj, "inventory", "Inventory"));
+    assert!(!ctx.is_world_component(&comp_obj, "power", "PowerGrid"));
+    assert!(!ctx.is_world_component(&wrong_comp_wrapper, "inventory", "Inventory"));
+    assert!(!ctx.is_world_component(&df_obj, "inventory", "Inventory"));
+
+    let eve_coin = synthetic_move_object(
+        &format!("0x2::coin::Coin<{currency_v1}::eve::EVE>"),
+        Owner::AddressOwner(SuiAddress::ZERO),
+    );
+    let sui_coin = synthetic_move_object(
+        "0x2::coin::Coin<0x2::sui::SUI>",
+        Owner::AddressOwner(SuiAddress::ZERO),
+    );
+    assert!(ctx.is_world_coin(&eve_coin, "eve", "EVE"));
+    assert!(!ctx.is_world_coin(&eve_coin, "eve", "OTHER"));
+    assert!(!ctx.is_world_coin(&sui_coin, "eve", "EVE"));
+
+    let eve_currency = synthetic_move_object(
+        &format!("0x2::coin_registry::Currency<{currency_v1}::eve::EVE>"),
+        Owner::Immutable,
+    );
+    let other_currency = synthetic_move_object(
+        &format!("0x2::coin_registry::Currency<{unknown_pkg}::eve::EVE>"),
+        Owner::Immutable,
+    );
+    assert!(ctx.is_world_coin_currency(&eve_currency, "eve", "EVE"));
+    assert!(!ctx.is_world_coin_currency(&other_currency, "eve", "EVE"));
+    assert!(!ctx.is_world_coin_currency(&eve_coin, "eve", "EVE"));
+}
+
+#[test]
+fn move_type_name_parses_prefixes_generics_and_rejects_malformed_inputs() {
+    let unprefixed = MoveTypeName {
+        name: "69391a9f041505d76bca1377f013a71c3330512925a2ba8b66585cd459a63c68::entity::Entity"
+            .to_string(),
+    };
+    assert_eq!(
+        unprefixed.to_components().unwrap(),
+        (
+            "0x69391a9f041505d76bca1377f013a71c3330512925a2ba8b66585cd459a63c68".to_string(),
+            "entity".to_string(),
+            "Entity".to_string(),
+        )
+    );
+
+    let prefixed_short = MoveTypeName {
+        name: "0x2::coin::Coin<0x6650288590f434ffcd4d12b00486980cfd686d70da31c72e115847b199dea363::eve::EVE>"
+            .to_string(),
+    };
+    assert_eq!(
+        prefixed_short.to_components().unwrap(),
+        (
+            "0x0000000000000000000000000000000000000000000000000000000000000002".to_string(),
+            "coin".to_string(),
+            "Coin".to_string(),
+        )
+    );
+
+    let nested_generic = MoveTypeName {
+        name: "0x2::dynamic_field::Field<0x1::a::B, 0x1::c::D<u64>>".to_string(),
+    };
+    assert_eq!(
+        nested_generic.to_components().unwrap(),
+        (
+            "0x0000000000000000000000000000000000000000000000000000000000000002".to_string(),
+            "dynamic_field".to_string(),
+            "Field".to_string(),
+        )
+    );
+
+    for bad in ["", "not_a_type", "0x1::only_two", "0xzz::mod::Struct"] {
+        let invalid = MoveTypeName {
+            name: bad.to_string(),
+        };
+        assert!(invalid.to_components().is_err(), "expected error for {bad}");
+    }
+}
+
+#[test]
+fn app_config_parses_defaults_and_overrides() {
+    let cfg = AppConfig::try_parse_from([
+        "indexer",
+        "--db_user",
+        "custom_user",
+        "--db_port",
+        "5433",
+        "--db_schema",
+        "custom_schema",
+        "--sui_network",
+        "mainnet",
+        "--packages",
+        "world",
+        "--pipelines",
+        "entities,killmails",
+        "--ingestion_source",
+        "fullnode",
+        "--write_concurrency",
+        "12",
+        "--min_batch_rows",
+        "50",
+        "--max_batch_delay_ms",
+        "250",
+        "--ingest_concurrency_max",
+        "128",
+        "--amqp_exchange",
+        "frontier_ex",
+        "--nats_subject_prefix",
+        "frontier_nats",
+        "--redis_channel_prefix",
+        "frontier_redis",
+        "--socket_io_url",
+        "127.0.0.1:3001",
+        "--graphql_url",
+        "https://custom.graphql.local/graphql",
+    ])
+    .unwrap();
+
+    assert_eq!(cfg.db_config.db_user, "custom_user");
+    assert_eq!(cfg.db_config.db_port, 5433);
+    assert_eq!(cfg.db_config.db_schema, "custom_schema");
+    assert!(matches!(cfg.network, Some(AppEnv::Mainnet)));
+    assert_eq!(cfg.packages.len(), 1);
+    assert!(matches!(cfg.packages[0], Package::World));
+    assert_eq!(cfg.indexer.pipeline, vec!["entities", "killmails"]);
+    assert!(matches!(
+        cfg.ingestion_client.ingestion_source,
+        IngestionSource::Fullnode
+    ));
+    assert_eq!(cfg.sequential.write_concurrency, 12);
+    assert_eq!(cfg.sequential.min_batch_rows, 50);
+    assert_eq!(cfg.sequential.max_batch_delay_ms, 250);
+    assert_eq!(cfg.ingestion.ingest_concurrency_max, 128);
+    assert_eq!(cfg.transport_config.amqp.exchange, "frontier_ex");
+    assert_eq!(cfg.transport_config.nats.subject_prefix, "frontier_nats");
+    assert_eq!(cfg.transport_config.redis.channel_prefix, "frontier_redis");
+    assert_eq!(
+        cfg.transport_config.socketio.url.unwrap().to_string(),
+        "127.0.0.1:3001"
+    );
+    assert_eq!(
+        cfg.ingestion_client.graphql_url.as_deref(),
+        Some("https://custom.graphql.local/graphql")
+    );
+}
+
+#[test]
+fn app_config_parses_remote_store_headers_and_validates_sandbox_rules() {
+    let cfg = AppConfig::try_parse_from([
+        "indexer",
+        "--remote_store_headers",
+        "x-api-key:secret123,authorization:Bearer tok:with:colons",
+        "--sandbox_enabled",
+        "--sandbox_network",
+        "testnet",
+        "--sandbox_app_packages",
+        "0x1,0x2",
+        "--sandbox_world_packages",
+        "0x3",
+    ])
+    .unwrap();
+
+    assert_eq!(cfg.ingestion_client.remote_store_headers.len(), 2);
+    assert_eq!(
+        cfg.ingestion_client.remote_store_headers[0].0.as_str(),
+        "x-api-key"
+    );
+    assert_eq!(
+        cfg.ingestion_client.remote_store_headers[0]
+            .1
+            .to_str()
+            .unwrap(),
+        "secret123"
+    );
+    assert_eq!(
+        cfg.ingestion_client.remote_store_headers[1]
+            .1
+            .to_str()
+            .unwrap(),
+        "Bearer tok:with:colons"
+    );
+    assert!(cfg.sandbox.enabled);
+    assert!(matches!(cfg.sandbox.env, SandboxEnv::Testnet));
+    assert_eq!(cfg.sandbox.app_package_ids, vec!["0x1", "0x2"]);
+    assert_eq!(cfg.sandbox.world_packages, vec!["0x3"]);
+
+    assert!(AppConfig::try_parse_from(["indexer", "--sandbox_enabled"]).is_err());
+    assert!(
+        AppConfig::try_parse_from(["indexer", "--remote_store_headers", "missing-colon"]).is_err()
+    );
+    assert!(AppConfig::try_parse_from(["indexer", "--socket_io_url", "not-a-socket"]).is_err());
+    assert!(
+        AppConfig::try_parse_from(["indexer", "--ingestion_source", "invalid_source"]).is_err()
+    );
+}
+
+#[test]
+fn pipeline_config_enabled_pipelines_handles_all_partial_none_and_errors() {
+    let all_enabled = PipelineConfig {
+        pipelines: HashMap::from([("a".to_string(), true), ("b".to_string(), true)]),
+    };
+    assert_eq!(all_enabled.enabled_pipelines(), None);
+
+    let partial = PipelineConfig {
+        pipelines: HashMap::from([
+            ("a".to_string(), true),
+            ("b".to_string(), false),
+            ("c".to_string(), true),
+        ]),
+    };
+    let mut partial_enabled = partial.enabled_pipelines().unwrap();
+    partial_enabled.sort();
+    assert_eq!(partial_enabled, vec!["a", "c"]);
+
+    let none_enabled = PipelineConfig {
+        pipelines: HashMap::from([("a".to_string(), false), ("b".to_string(), false)]),
+    };
+    assert_eq!(none_enabled.enabled_pipelines(), Some(vec![]));
+
+    assert!(PipelineConfig::from_file(Path::new("./does_not_exist.toml")).is_err());
+}
+
+#[test]
+fn owner_helpers_handle_all_owner_variants() {
+    let addr = SuiAddress::from_str(
+        "0x69391a9f041505d76bca1377f013a71c3330512925a2ba8b66585cd459a63c68",
+    )
+    .unwrap();
+    let expected_addr = addr.to_string();
+    let zero_addr = "0x0000000000000000000000000000000000000000000000000000000000000000";
+
+    assert_eq!(
+        owner_address_and_kind(&Owner::AddressOwner(addr)),
+        (expected_addr.clone(), "address".to_string())
+    );
+    assert_eq!(
+        owner_address_and_kind(&Owner::ConsensusAddressOwner {
+            start_version: SequenceNumber::from_u64(1),
+            owner: addr,
+        }),
+        (expected_addr.clone(), "address".to_string())
+    );
+    assert_eq!(
+        owner_address_and_kind(&Owner::ObjectOwner(addr)),
+        (expected_addr.clone(), "object".to_string())
+    );
+    assert_eq!(
+        owner_address_and_kind(&Owner::Shared {
+            initial_shared_version: SequenceNumber::from_u64(1),
+        }),
+        (zero_addr.to_string(), "shared".to_string())
+    );
+    assert_eq!(
+        owner_address_and_kind(&Owner::Immutable),
+        (zero_addr.to_string(), "immutable".to_string())
+    );
+    let party = Party::new(ObjectPermissions::ALL, BTreeMap::new()).unwrap();
+    assert_eq!(
+        owner_address_and_kind(&Owner::Party {
+            start_version: SequenceNumber::from_u64(1),
+            permissions: party,
+        }),
+        (zero_addr.to_string(), "party".to_string())
+    );
+
+    let obj_owned = synthetic_move_object("0x2::object::ID", Owner::ObjectOwner(addr));
+    assert_eq!(object_owner_id(&obj_owned).unwrap(), expected_addr);
+
+    let addr_owned = synthetic_move_object("0x2::object::ID", Owner::AddressOwner(addr));
+    assert!(object_owner_id(&addr_owned).is_err());
+
+    let shared_obj = synthetic_move_object(
+        "0x2::object::ID",
+        Owner::Shared {
+            initial_shared_version: SequenceNumber::from_u64(1),
+        },
+    );
+    assert!(object_owner_id(&shared_obj).is_err());
+}
+
+#[test]
+fn table_registry_contains_tracks_cached_entries() {
+    let reg = TableRegistry::empty();
+    assert!(!reg.contains("0xtable_a"));
+
+    let record = StoredTableRecord {
+        table_id: "0xtable_a".to_string(),
+        parent_id: "0xparent".to_string(),
+        package_id: "0x69391a9f041505d76bca1377f013a71c3330512925a2ba8b66585cd459a63c68"
+            .to_string(),
+        module_name: "manifest".to_string(),
+        struct_name: "Manifest".to_string(),
+        field_name: "characters".to_string(),
+        key_type: "0x2::object::ID".to_string(),
+        value_type: "bool".to_string(),
+        checkpoint_updated: 10,
+    };
+    reg.cache_table(&record);
+
+    assert!(reg.contains("0xtable_a"));
+    assert!(!reg.contains("0xtable_b"));
+}
+
+#[test]
+fn address_alias_pipeline_gating_and_latest_checkpoint_dedup() {
+    assert!(is_pipeline_enabled(&[], "address_aliases"));
+    assert!(!is_pipeline_enabled(
+        &["entities".to_string(), "killmails".to_string()],
+        "address_aliases"
+    ));
+    assert!(is_pipeline_enabled(
+        &["entities".to_string(), "address_aliases".to_string()],
+        "address_aliases"
+    ));
+
+    let entries = vec![
+        AddressAliases {
+            id: "0xb".to_string(),
+            aliases: vec!["0x1".to_string()],
+            checkpoint_updated: 100,
+        },
+        AddressAliases {
+            id: "0xa".to_string(),
+            aliases: vec!["0x2".to_string(), "0x3".to_string()],
+            checkpoint_updated: 200,
+        },
+        AddressAliases {
+            id: "0xa".to_string(),
+            aliases: vec!["0xstale".to_string()],
+            checkpoint_updated: 150,
+        },
+        AddressAliases {
+            id: "0xb".to_string(),
+            aliases: vec!["0x1".to_string(), "0x4".to_string()],
+            checkpoint_updated: 100,
+        },
+    ];
+
+    let deduped = dedup_latest_address_aliases(&entries);
+    assert_eq!(deduped.len(), 2);
+    assert_eq!(deduped[0].id, "0xa");
+    assert_eq!(deduped[0].checkpoint_updated, 200);
+    assert_eq!(deduped[0].aliases, vec!["0x2", "0x3"]);
+    assert_eq!(deduped[1].id, "0xb");
+    assert_eq!(deduped[1].checkpoint_updated, 100);
+    assert_eq!(deduped[1].aliases, vec!["0x1", "0x4"]);
+
+    let ctx = AppContext::new(AppEnv::Testnet, TableRegistry::empty());
+    let handler = AddressAliasHandler::new(&ctx, vec![]);
+    let mut batch = HashMap::new();
+    handler.batch(&mut batch, entries.into_iter());
+    assert_eq!(batch.get("0xa").unwrap().checkpoint_updated, 200);
+    assert_eq!(batch.get("0xa").unwrap().aliases, vec!["0x2", "0x3"]);
+    assert_eq!(batch.get("0xb").unwrap().aliases, vec!["0x1", "0x4"]);
 }

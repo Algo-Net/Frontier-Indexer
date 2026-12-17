@@ -34,9 +34,11 @@ pub const NOT_MAINNET_PACKAGE: &str = "<not on mainnet>";
 
 pub const MAINNET_REMOTE_STORE_URL: &str = "https://checkpoints.mainnet.sui.io";
 pub const MAINNET_RPC_URL: &str = "https://fullnode.mainnet.sui.io:443";
+pub const MAINNET_GRAPHQL_URL: &str = "https://graphql.mainnet.sui.io/graphql";
 
 pub const TESTNET_REMOTE_STORE_URL: &str = "https://checkpoints.testnet.sui.io";
 pub const TESTNET_RPC_URL: &str = "https://fullnode.testnet.sui.io:443";
+pub const TESTNET_GRAPHQL_URL: &str = "https://graphql.testnet.sui.io/graphql";
 
 const MAINNET_PACKAGES: &[&str] = &[];
 
@@ -99,6 +101,13 @@ impl AppEnv {
             AppEnv::Testnet => TESTNET_RPC_URL,
         };
         url.parse::<Uri>().expect("Could not parse streaming_url")
+    }
+
+    pub fn graphql_url(&self) -> &'static str {
+        match self {
+            AppEnv::Mainnet => MAINNET_GRAPHQL_URL,
+            AppEnv::Testnet => TESTNET_GRAPHQL_URL,
+        }
     }
 }
 

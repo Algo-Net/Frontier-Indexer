@@ -25,10 +25,13 @@ impl PipelineConfig {
             .collect();
 
         if enabled.len() == self.pipelines.len() {
-            // All entries are enabled — no need to pass an allowlist.
             None
         } else {
             Some(enabled)
         }
     }
+}
+
+pub fn is_pipeline_enabled(active_pipelines: &[String], name: &str) -> bool {
+    active_pipelines.is_empty() || active_pipelines.iter().any(|p| p == name)
 }

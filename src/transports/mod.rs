@@ -139,3 +139,109 @@ where
         <Self as Routing<I>>::send(self, pipeline, item).await
     }
 }
+
+#[cfg(test)]
+pub(crate) enum TestTransportBehavior {
+    Record,
+    Fail(String),
+    Delay(std::time::Duration),
+    Block(tokio::sync::watch::Receiver<bool>),
+}
+
+#[cfg(test)]
+pub(crate) struct TestTransport {
+    behavior: TestTransportBehavior,
+    received: tokio::sync::Mutex<Vec<(&'static str, serde_json::Value)>>,
+    notify: tokio::sync::Notify,
+}
+
+#[cfg(test)]
+impl TestTransport {
+    pub(crate) fn recording() -> std::sync::Arc<Self> {
+        std::sync::Arc::new(Self {
+            behavior: TestTransportBehavior::Record,
+            received: tokio::sync::Mutex::new(Vec::new()),
+            notify: tokio::sync::Notify::new(),
+        })
+    }
+
+    pub(crate) fn failing(message: impl Into<String>) -> std::sync::Arc<Self> {
+        std::sync::Arc::new(Self {
+            behavior: TestTransportBehavior::Fail(message.into()),
+            received: tokio::sync::Mutex::new(Vec::new()),
+            notify: tokio::sync::Notify::new(),
+        })
+    }
+
+    pub(crate) fn delayed(duration: std::time::Duration) -> std::sync::Arc<Self> {
+        std::sync::Arc::new(Self {
+            behavior: TestTransportBehavior::Delay(duration),
+            received: tokio::sync::Mutex::new(Vec::new()),
+            notify: tokio::sync::Notify::new(),
+        })
+    }
+
+    pub(crate) fn blocking(gate: tokio::sync::watch::Receiver<bool>) -> std::sync::Arc<Self> {
+        std::sync::Arc::new(Self {
+            behavior: TestTransportBehavior::Block(gate),
+            received: tokio::sync::Mutex::new(Vec::new()),
+            notify: tokio::sync::Notify::new(),
+        })
+    }
+
+    pub(crate) async fn wait_for_count(
+        &self,
+        expected: usize,
+        timeout: std::time::Duration,
+    ) -> Vec<(&'static str, serde_json::Value)> {
+        let deadline = tokio::time::Instant::now() + timeout;
+
+        loop {
+            {
+                let guard = self.received.lock().await;
+                if guard.len() >= expected {
+                    return guard.clone();
+                }
+            }
+
+            let remaining = deadline.saturating_duration_since(tokio::time::Instant::now());
+            if remaining.is_zero() {
+                return self.received.lock().await.clone();
+            }
+
+            let _ = tokio::time::timeout(remaining, self.notify.notified()).await;
+        }
+    }
+
+    pub(crate) async fn received(&self) -> Vec<(&'static str, serde_json::Value)> {
+        self.received.lock().await.clone()
+    }
+}
+
+#[cfg(test)]
+#[async_trait]
+impl<I> Routing<I> for TestTransport
+where
+    I: Serialize + Send + Sync + 'static,
+{
+    async fn send(&self, pipeline: &'static str, item: &I) -> anyhow::Result<()> {
+        match &self.behavior {
+            TestTransportBehavior::Record => {}
+            TestTransportBehavior::Fail(message) => {
+                anyhow::bail!("{}", message);
+            }
+            TestTransportBehavior::Delay(duration) => {
+                tokio::time::sleep(*duration).await;
+            }
+            TestTransportBehavior::Block(gate) => {
+                let mut rx = gate.clone();
+                let _ = rx.wait_for(|open| *open).await;
+            }
+        }
+
+        let value = serde_json::to_value(item)?;
+        self.received.lock().await.push((pipeline, value));
+        self.notify.notify_waiters();
+        Ok(())
+    }
+}

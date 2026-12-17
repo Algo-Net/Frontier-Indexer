@@ -29,12 +29,12 @@ Equivalent `is_sui_object`, `is_sui_event`, and `is_sui_struct` helpers are also
 
 ## Handlers
 
-Handlers are registered in `src/main.rs` (86 pipelines total: 2 system pipelines and 84 world pipelines) and organized under `src/handlers/world/` to mirror the world contract packages:
+Handlers are registered in `src/main.rs` (87 pipelines total: 3 system pipelines and 84 world pipelines) and organized under `src/handlers/world/` to mirror the world contract packages:
 
 ```
 src/handlers/
 ├── app/                 # Custom application handlers
-├── system/              # address_aliases, transaction_digests
+├── system/              # address_aliases, transaction_digests, world_package_upgrades
 └── world/
     ├── character/       # CharacterIdentity dynamic field + character events
     ├── core/            # Entity, actions, dockings, policies, access caps, manifests, admin ACL,

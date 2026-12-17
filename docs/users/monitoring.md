@@ -47,7 +47,7 @@ Update `targets` if your indexer runs on a different host or port.
 
 ## Grafana Alerting
 
-[monitoring/grafana/provisioning/alerting/frontier-indexer-alerts.yaml](../../monitoring/grafana/provisioning/alerting/frontier-indexer-alerts.yaml) provisions five Unified Alerting rules under the **Frontier Indexer** folder (evaluated every `30s`):
+[monitoring/grafana/provisioning/alerting/frontier-indexer-alerts.yaml](../../monitoring/grafana/provisioning/alerting/frontier-indexer-alerts.yaml) provisions six Unified Alerting rules under the **Frontier Indexer** folder (evaluated every `30s`):
 
 | Rule UID | Severity | Condition | Pending (`for`) |
 | --- | --- | --- | --- |
@@ -56,6 +56,10 @@ Update `targets` if your indexer runs on a different host or port.
 | `frontier_pipeline_stalled` | `critical` | Any pipeline DB checkpoint watermark has not advanced over the last `3m` | `2m` |
 | `frontier_checkpoint_gap_high` | `warning` | Worst-case gap behind latest streamed checkpoint `> 50` checkpoints | `2m` |
 | `frontier_pipelines_missing` | `critical` | Fewer than `60` pipelines reporting DB watermarks (or scrape/process down) | `1m` |
+| `frontier_untracked_world_package_upgrade` | `warning` | Opt-in `world_package_upgrades` pipeline detects a newly published upgrade to a tracked world package | `0s` |
+
+> [!NOTE]
+> The `world_package_upgrades` pipeline is opt-in and disabled by default (`world_package_upgrades = false` in `pipelines.toml`). When disabled, `frontier_untracked_world_package_upgrade` remains `OK` (`noDataState: OK`) with zero overhead. Set `world_package_upgrades = true` to receive notifications whenever a new version of a tracked world contract is published on-chain.
 
 ### Required Customization Before Mounting
 

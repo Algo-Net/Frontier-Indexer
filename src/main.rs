@@ -321,6 +321,13 @@ async fn main() -> Result<(), anyhow::Error> {
         )
         .await?;
 
+    indexer
+        .sequential_pipeline(
+            system::WorldPackageUpgradeHandler::new(&context, &registry)?,
+            sequential.clone(),
+        )
+        .await?;
+
     for package in &packages {
         match package {
             #[rustfmt::skip]
